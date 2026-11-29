@@ -1,0 +1,23 @@
+# Unreal o'zi qayta yaratadigan papkalar
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.VC.db
+*.opensdf
+*.sdf
+*.suo
+*.xcodeproj
+*.xcworkspace
+
+# Fab'dan olingan (Epic shablon kontenti - Characters, LevelPrototyping - saqlanadi)
+# Fab'dan olingan to'plamlar: litsenziya tarqatishni taqiqlaydi, Fab'dan qayta yuklanadi
+Content/FPS_Weapon_Bundle/
+Content/M1911/
+Content/MOUT_Fabrication/
+
+# Zaxira va vaqtinchalik fayllar
+*.bak_burgut
+Config/*.bak*

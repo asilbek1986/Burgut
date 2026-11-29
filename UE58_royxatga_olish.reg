@@ -1,0 +1,4 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\Epic Games\Unreal Engine\Builds]
+"{E6FB2965-4E96-FDF6-A530-7BB9BC3E0D0E}"="E:/Unreal Engine/UE_5.8/UE_5.8"
