@@ -253,7 +253,7 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 		AddBox(TEXT("Ground"), FVector(0.f, 0.f, -0.48f), FVector(400.f, 400.f, 1.f));   // o'rmon bilan birga 400 x 400 m
 	}
 	// Baza hovlisining yeri (1 sm balandroq): unga boshqa qor materiali qo'yiladi.
-	AddBox(TEXT("Ground_Yard"), FVector(0.f, 0.f, -0.47f), FVector(79.6f, 79.6f, 1.f));
+	AddBox(TEXT("Ground_Yard"), FVector((PerimeterNorthM - PerimeterSouthM) * 0.5f, 0.f, -0.47f), FVector(PerimeterNorthM + PerimeterSouthM - 0.4f, PerimeterHalfWidthM * 2.f - 0.4f, 1.f));
 
 	// Joylashuv Docs\Mission1_Map.png xaritasiga mos: shimol = +X, sharq = +Y.
 
@@ -269,36 +269,42 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 		AddMapLabel(TEXT("Start"), FVector2D(-106.f, 0.f));   // "Siz" belgisi bilan ustma-ust tushmasin
 	}
 
-	// --- 2. Perimetr: 80 x 80 m, balandligi 3 m, 4 ta o'tish joyi ---
-	// Shimoliy devorda 4 m lik shimoliy darvoza (y = -2..2), vertolyotga chiqish.
-	AddBox(TEXT("Fence_North_A"), FVector(40.f, -21.f, 1.5f), FVector(0.2f, 38.f, 3.f));
-	AddBox(TEXT("Fence_North_B"), FVector(40.f, 21.f, 1.5f), FVector(0.2f, 38.f, 3.f));
-	AddBox(TEXT("NorthGate_Booth"), FVector(43.f, 5.f, 1.25f), FVector(2.5f, 2.5f, 2.5f), 0.f, TEXT("Shimoliy darvoza"));
+	// --- 2. Perimetr: balandligi 4 m (ustida 1,2 m sim to'r), 4 ta o'tish joyi.
+	// O'lchamlari PerimeterNorthM / PerimeterSouthM / PerimeterHalfWidthM (standart 80 x 80 m).
+	const float PN = PerimeterNorthM;
+	const float PS = PerimeterSouthM;
+	const float PW = PerimeterHalfWidthM;
+	const float NG = NorthGateWidthM * 0.5f;
+
+	// Shimoliy darvoza (y = -NG..NG), vertolyotga chiqish.
+	AddBox(TEXT("Fence_North_A"), FVector(PN, -(PW + NG) * 0.5f, 2.f), FVector(0.3f, PW - NG, 4.f));
+	AddBox(TEXT("Fence_North_B"), FVector(PN, (PW + NG) * 0.5f, 2.f), FVector(0.3f, PW - NG, 4.f));
+	AddBox(TEXT("NorthGate_Booth"), FVector(PN + 3.f, NG + 3.f, 1.25f), FVector(2.5f, 2.5f, 2.5f), 0.f, TEXT("Shimoliy darvoza"));
 
 	// A: g'arbiy devordagi 1 m lik yashirin teshik (x = -11..-10).
-	AddBox(TEXT("Fence_West_A"), FVector(-25.5f, -40.f, 1.5f), FVector(29.f, 0.2f, 3.f));
-	AddBox(TEXT("Fence_West_B"), FVector(15.f, -40.f, 1.5f), FVector(50.f, 0.2f, 3.f));
-	AddMapLabel(TEXT("A teshik"), FVector2D(-10.5f, -44.f));
+	AddBox(TEXT("Fence_West_A"), FVector((-PS - 11.f) * 0.5f, -PW, 2.f), FVector(PS - 11.f, 0.3f, 4.f));
+	AddBox(TEXT("Fence_West_B"), FVector((PN - 10.f) * 0.5f, -PW, 2.f), FVector(PN + 10.f, 0.3f, 4.f));
+	AddMapLabel(TEXT("A teshik"), FVector2D(-10.5f, -PW - 4.f));
 
 	// B: janubiy devordagi 8 m lik asosiy darvoza.
-	AddBox(TEXT("Fence_South_A"), FVector(-40.f, -22.f, 1.5f), FVector(0.2f, 36.f, 3.f));
-	AddBox(TEXT("Fence_South_B"), FVector(-40.f, 22.f, 1.5f), FVector(0.2f, 36.f, 3.f));
-	AddBox(TEXT("GateBooth"), FVector(-44.f, 7.f, 1.25f), FVector(3.f, 3.f, 2.5f), 0.f, TEXT("B darvoza"));
+	AddBox(TEXT("Fence_South_A"), FVector(-PS, -(PW + 4.f) * 0.5f, 2.f), FVector(0.3f, PW - 4.f, 4.f));
+	AddBox(TEXT("Fence_South_B"), FVector(-PS, (PW + 4.f) * 0.5f, 2.f), FVector(0.3f, PW - 4.f, 4.f));
+	AddBox(TEXT("GateBooth"), FVector(-PS - 4.f, 7.f, 1.25f), FVector(3.f, 3.f, 2.5f), 0.f, TEXT("B darvoza"));
 
 	// C: sharqiy devor ostidagi qor bosgan drenaj quvuri (x = -28.8..-27.2).
 	// Balandligi 1,2 m - faqat cho'kib (C tugmasi) o'tiladi.
-	AddBox(TEXT("Fence_East_A"), FVector(-34.4f, 40.f, 1.5f), FVector(11.2f, 0.2f, 3.f));
-	AddBox(TEXT("Fence_East_B"), FVector(6.4f, 40.f, 1.5f), FVector(67.2f, 0.2f, 3.f));
-	AddBox(TEXT("Culvert_Top"), FVector(-28.f, 40.f, 2.1f), FVector(1.6f, 0.2f, 1.8f));
-	AddBox(TEXT("Culvert_Pipe_L"), FVector(-28.95f, 43.f, 0.6f), FVector(0.3f, 6.f, 1.2f));
-	AddBox(TEXT("Culvert_Pipe_R"), FVector(-27.05f, 43.f, 0.6f), FVector(0.3f, 6.f, 1.2f));
-	AddBox(TEXT("Culvert_Pipe_Roof"), FVector(-28.f, 43.f, 1.35f), FVector(2.2f, 6.f, 0.3f));
-	AddMapLabel(TEXT("C quvur"), FVector2D(-28.f, 47.f));
+	AddBox(TEXT("Fence_East_A"), FVector((-PS - 28.8f) * 0.5f, PW, 2.f), FVector(PS - 28.8f, 0.3f, 4.f));
+	AddBox(TEXT("Fence_East_B"), FVector((PN - 27.2f) * 0.5f, PW, 2.f), FVector(PN + 27.2f, 0.3f, 4.f));
+	AddBox(TEXT("Culvert_Top"), FVector(-28.f, PW, 2.6f), FVector(1.6f, 0.2f, 2.8f));
+	AddBox(TEXT("Culvert_Pipe_L"), FVector(-28.95f, PW + 3.f, 0.6f), FVector(0.3f, 6.f, 1.2f));
+	AddBox(TEXT("Culvert_Pipe_R"), FVector(-27.05f, PW + 3.f, 0.6f), FVector(0.3f, 6.f, 1.2f));
+	AddBox(TEXT("Culvert_Pipe_Roof"), FVector(-28.f, PW + 3.f, 1.35f), FVector(2.2f, 6.f, 0.3f));
+	AddMapLabel(TEXT("C quvur"), FVector2D(-28.f, PW + 7.f));
 
 	// --- Qo'riqchi minoralari: shimoli-g'arb va shimoli-sharq burchaklarida ---
 	// Kuzatuv maydonchasi 5,4 m balandlikda (MOUT minorasi modeliga mos).
-	AddBox(TEXT("WatchTower_NW"), FVector(36.f, -36.f, 2.7f), FVector(3.f, 3.f, 5.4f), 0.f, TEXT("Minora"));
-	AddBox(TEXT("WatchTower_NE"), FVector(36.f, 36.f, 2.7f), FVector(3.f, 3.f, 5.4f), 0.f, TEXT("Minora"));
+	AddBox(TEXT("WatchTower_NW"), FVector(PN - 4.f, -(PW - 4.f), 2.7f), FVector(3.f, 3.f, 5.4f), 0.f, TEXT("Minora"));
+	AddBox(TEXT("WatchTower_NE"), FVector(PN - 4.f, PW - 4.f, 2.7f), FVector(3.f, 3.f, 5.4f), 0.f, TEXT("Minora"));
 
 	// --- 4. Bosh bino: shimolda, markazda. 14 x 24 m, balandligi 6 m.
 	// Janubiy eshik hovliga, shimoliy orqa eshik shimoliy darvozaga qaragan.
@@ -386,17 +392,17 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 	// Garaj va yashiklar orqasidagi burchaklar qasddan qorong'i qoldirilgan. ---
 	if (bNight)
 	{
-		AddProjector(TEXT("Projector_TowerNW"), FVector(36.f, -36.f, 6.2f), 135.f, -14.f, true);
-		AddProjector(TEXT("Projector_TowerNE"), FVector(36.f, 36.f, 6.2f), 225.f, -14.f, true);
+		AddProjector(TEXT("Projector_TowerNW"), FVector(PerimeterNorthM - 4.f, -(PerimeterHalfWidthM - 4.f), 6.2f), 135.f, -14.f, true);
+		AddProjector(TEXT("Projector_TowerNE"), FVector(PerimeterNorthM - 4.f, PerimeterHalfWidthM - 4.f, 6.2f), 225.f, -14.f, true);
 		AddProjector(TEXT("Projector_MainFront"), FVector(17.5f, 0.f, 5.5f), 180.f, -25.f, false);
-		AddProjector(TEXT("Projector_Gate"), FVector(-41.f, 0.f, 4.f), 0.f, -20.f, false);
+		AddProjector(TEXT("Projector_Gate"), FVector(-PerimeterSouthM - 1.f, 0.f, 4.f), 0.f, -20.f, false);
 	}
 
 	// --- Kuzatuv kameralari (sekin aylanadi; generator o'chsa yoki navbatchi o'lsa ishlamaydi) ---
-	AddCamera(TEXT("Cam_GateB"), FVector(-39.5f, 4.5f, 4.f), 180.f, -20.f);       // B darvoza, tashqariga qaragan
+	AddCamera(TEXT("Cam_GateB"), FVector(-PerimeterSouthM + 0.5f, 4.5f, 4.f), 180.f, -20.f);       // B darvoza, tashqariga qaragan
 	AddCamera(TEXT("Cam_MainEntrance"), FVector(17.6f, -1.6f, 5.f), 180.f, -25.f); // bosh bino eshigi
 	AddCamera(TEXT("Cam_Yard"), FVector(-2.3f, 0.f, 4.f), 180.f, -20.f);          // hovli markazi, generator oldi
-	AddCamera(TEXT("Cam_NorthGate"), FVector(39.5f, -2.5f, 4.f), 180.f, -20.f);   // shimoliy darvoza, ichkariga qaragan
+	AddCamera(TEXT("Cam_NorthGate"), FVector(PerimeterNorthM - 0.5f, -(NorthGateWidthM * 0.5f + 0.5f), 4.f), 180.f, -20.f);   // shimoliy darvoza, ichkariga qaragan
 
 	// --- 5. Vertolyot maydonchasi (shimolda, to'siq tashqarisida, shimoliy darvoza ro'parasida) ---
 	AddBox(TEXT("Helipad"), FVector(GetHelipadPosM().X, GetHelipadPosM().Y, 0.07f), FVector(12.f, 12.f, 0.1f), 0.f, TEXT("Vertolyot"));
@@ -406,6 +412,27 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 
 	// Kublar ustidan haqiqiy modellar (bRealModels = false bo'lsa, oddiy maket qoladi).
 	DressBase();
+
+	// Darajadagi tayyor binolar bilan: faqat perimetr ko'rinadi.
+	if (bShowOnlyPerimeter)
+	{
+		TInlineComponentArray<USceneComponent*> Comps(this);
+		for (USceneComponent* Comp : Comps)
+		{
+			if (!Comp || Comp == RootComponent)
+			{
+				continue;
+			}
+			const FString CompName = Comp->GetName();
+			const bool bPerimeter = CompName.StartsWith(TEXT("Fence_")) || CompName.StartsWith(TEXT("Culvert_"))
+				|| CompName.StartsWith(TEXT("WireNet")) || CompName.Contains(TEXT("zjtmfhciy"));
+			if (!bPerimeter)
+			{
+				Comp->SetVisibility(false);
+				Comp->SetHiddenInGame(true);
+			}
+		}
+	}
 }
 
 FTransform ABurgutGreybox::GetPlayerSpawnTransform() const
@@ -435,6 +462,25 @@ void ABurgutGreybox::BeginPlay()
 	ApplyEnvironment();
 	StartSelfShots();
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutShot")))
+	{
+		// Sinov rejimi: baza qanday qurilganini jurnalga yozamiz.
+		int32 Fences = 0;
+		for (const FGreyPiece& Piece : GreyPieces)
+		{
+			Fences += Piece.Name.StartsWith(TEXT("Fence_")) ? 1 : 0;
+		}
+		UE_LOG(LogTemp, Display, TEXT("BURGUT_BASE %s loc=%s rot=%s greyPieces=%d fences=%d dress=%d"), *GetName(),
+			*GetActorLocation().ToString(), *GetActorRotation().ToString(), GreyPieces.Num(), Fences, DressInstances.Num());
+		for (const auto& Pair : DressInstances)
+		{
+			if (Pair.Value)
+			{
+				UE_LOG(LogTemp, Display, TEXT("BURGUT_DRESS %s inst=%d visible=%d"), *Pair.Key.ToString(), Pair.Value->GetInstanceCount(), Pair.Value->IsVisible() ? 1 : 0);
+			}
+		}
+	}
+
 	if (!HasAuthority())
 	{
 		return;
@@ -455,10 +501,13 @@ void ABurgutGreybox::BeginPlay()
 		// Tartib saqlash uchun muhim: yangi soqchini faqat oxiriga qo'shing.
 
 		// 1. B darvoza soqchisi.
-		SpawnGuard({ FVector(-35.f, -8.f, 1.f), FVector(-35.f, 8.f, 1.f) });
+		const float PN = PerimeterNorthM;
+		const float PS = PerimeterSouthM;
+		const float PW = PerimeterHalfWidthM;
+		SpawnGuard({ FVector(-PS + 5.f, -8.f, 1.f), FVector(-PS + 5.f, 8.f, 1.f) });
 
 		// 2. Ichki perimetr bo'ylab aylanadi (C quvur va A teshik yonidan o'tadi).
-		SpawnGuard({ FVector(-32.f, -34.f, 1.f), FVector(31.f, -34.f, 1.f), FVector(37.f, -30.f, 1.f), FVector(37.f, 30.f, 1.f), FVector(31.f, 34.f, 1.f), FVector(-32.f, 34.f, 1.f) });
+		SpawnGuard({ FVector(-PS + 8.f, -(PW - 6.f), 1.f), FVector(PN - 9.f, -(PW - 6.f), 1.f), FVector(PN - 3.f, -(PW - 10.f), 1.f), FVector(PN - 3.f, PW - 10.f, 1.f), FVector(PN - 9.f, PW - 6.f, 1.f), FVector(-PS + 8.f, PW - 6.f, 1.f) });
 
 		// 3. Bosh bino atrofida.
 		SpawnGuard({ FVector(16.f, -15.f, 1.f), FVector(16.f, 15.f, 1.f), FVector(35.f, 15.f, 1.f), FVector(35.f, -15.f, 1.f) });
@@ -470,8 +519,8 @@ void ABurgutGreybox::BeginPlay()
 		SpawnGuard({ FVector(-8.f, -31.f, 1.f), FVector(-8.f, 31.f, 1.f), FVector(10.f, 31.f, 1.f), FVector(10.f, -31.f, 1.f) });
 
 		// 6-7. Minoralardagi qo'riqchilar: uzoqni ko'radi, joyidan qimirlamaydi.
-		SpawnPostGuard(FVector(36.f, -36.f, 6.4f), 135.f, 60.f, 40.f, 12.f);
-		SpawnPostGuard(FVector(36.f, 36.f, 6.4f), 225.f, 60.f, 40.f, 12.f);
+		SpawnPostGuard(FVector(PN - 4.f, -(PW - 4.f), 6.4f), 135.f, 60.f, 40.f, 12.f);
+		SpawnPostGuard(FVector(PN - 4.f, PW - 4.f, 6.4f), 225.f, 60.f, 40.f, 12.f);
 
 		// 8. Kamera navbatchisi (kamera xonasida, eshikka qarab o'tiradi). U o'lsa, kameralar hech kimga ko'rinmaydi.
 		CameraOperator = SpawnPostGuard(FVector(3.5f, 22.f, 1.f), 180.f, 30.f, 15.f, 6.f);
@@ -619,7 +668,7 @@ void ABurgutGreybox::UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero
 	// --- 2. Evakuatsiya: shimoliy devordan tashqariga chiqqach vertolyot chaqiriladi ---
 	if (!bEvacCalled)
 	{
-		if (LocalM.X > 41.f)
+		if (LocalM.X > PerimeterNorthM + 0.5f)
 		{
 			bEvacCalled = true;
 			EvacTimer = EvacSeconds;
@@ -817,10 +866,28 @@ void ABurgutGreybox::StartSelfShots()
 		if (APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0))
 		{
 			// Hovli o'rtasi (garaj va yashiklar orasi), shimoldagi bosh binoga qarab.
-			Hero->SetActorLocation(ToWorld(FVector(-16.f, 2.f, 1.2f)), false, nullptr, ETeleportType::TeleportPhysics);
+			// -BurgutShotPos=X,Y,Z,Yaw (bazaning mahalliy metrlari) bilan boshqa joyni tanlash mumkin.
+			FVector ShotPos(-16.f, 2.f, 1.2f);
+			float ShotYaw = 0.f;
+			FString PosStr;
+			if (FParse::Value(FCommandLine::Get(), TEXT("BurgutShotPos="), PosStr, false))
+			{
+				TArray<FString> Parts;
+				PosStr.ParseIntoArray(Parts, TEXT(","));
+				if (Parts.Num() >= 3)
+				{
+					ShotPos = FVector(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
+				}
+				if (Parts.Num() >= 4)
+				{
+					ShotYaw = FCString::Atof(*Parts[3]);
+				}
+			}
+			Hero->SetActorLocation(ToWorld(ShotPos), false, nullptr, ETeleportType::TeleportPhysics);
+			UE_LOG(LogTemp, Display, TEXT("BURGUT_SHOTPOS %s local=%s world=%s"), *GetName(), *ShotPos.ToString(), *Hero->GetActorLocation().ToString());
 			if (AController* Controller = Hero->GetController())
 			{
-				Controller->SetControlRotation(FRotator(2.f, GetActorRotation().Yaw, 0.f));
+				Controller->SetControlRotation(FRotator(2.f, GetActorRotation().Yaw + ShotYaw, 0.f));
 			}
 		}
 	}, 28.f, false);

@@ -147,6 +147,25 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Burgut")
 	bool bRealModels = true;
 
+	/** Perimetr chegaralari, bazaning mahalliy metrlarida (markazdan). Darajadagi binolarga moslash uchun. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Perimetr")
+	float PerimeterNorthM = 40.f;
+
+	UPROPERTY(EditAnywhere, Category = "Burgut|Perimetr")
+	float PerimeterSouthM = 40.f;
+
+	UPROPERTY(EditAnywhere, Category = "Burgut|Perimetr")
+	float PerimeterHalfWidthM = 40.f;
+
+	/** Shimoliy darvoza eni (m): vertolyot maydonchasi sig'ishi uchun kengaytirish mumkin. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Perimetr")
+	float NorthGateWidthM = 4.f;
+
+	/** Faqat perimetr (beton devor, sim to'r, tikanli sim, quvur) ko'rinadi, qolgan maket yashiriladi.
+	 *  Darajada binolar alohida (Norway_*) qurilgan bo'lsa ishlatiladi. To'qnashuv va o'yin mantig'i o'zgarmaydi. */
+	UPROPERTY(EditAnywhere, Category = "Burgut")
+	bool bShowOnlyPerimeter = false;
+
 	/** O'yin boshlanganda soqchilarni joylashtirish. */
 	UPROPERTY(EditAnywhere, Category = "Burgut")
 	bool bSpawnGuards = true;
@@ -201,6 +220,8 @@ private:
 	void DressWall(const FVector& CenterM, const FVector& SizeM, bool bWindows, bool bDoorInMiddle, float GlowOffsetM = 0.f);
 	void DressSlab(const FVector& CenterM, const FVector& SizeM);
 	void DressBarbedWire(const FVector& CenterM, const FVector& SizeM);
+	void DressWireFence(const FVector& CenterM, const FVector& SizeM);
+	UInstancedStaticMeshComponent* GetWireNetInstances(const TCHAR* KeyName, bool bShadows);
 	void AddInstance(UStaticMesh* Mesh, const FTransform& LocalCm, bool bCollide = false, UMaterialInterface* Override = nullptr);
 	class UPointLightComponent* AddAreaLight(const FVector& PosM, const FLinearColor& Color, float Candelas, float RadiusCm, bool bShadows, bool bCountsForStealth);
 	void AddWallLamp(const FVector& PosM, float OutwardYawDeg);

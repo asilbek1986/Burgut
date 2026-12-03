@@ -25,6 +25,7 @@ namespace
 	constexpr float PanelFullH = 250.f;   // to'liq panel balandligi
 	constexpr float PanelHalfH = 125.f;   // yarim panel balandligi
 	constexpr float WireLen = 510.f;      // tikanli sim bo'lagi (SM_zjtmfhciy_2)
+	constexpr float WireNetH = 120.f;     // devor ustidagi sim to'r balandligi
 
 	template <typename T>
 	T* FindAsset(const TCHAR* Path)
@@ -359,11 +360,11 @@ void ABurgutGreybox::DressSlab(const FVector& CenterM, const FVector& SizeM)
 
 void ABurgutGreybox::DressBarbedWire(const FVector& CenterM, const FVector& SizeM)
 {
-	// Devor ustidagi tikanli sim (ustunlari devor ichiga 25 sm kiradi).
+	// Sim to'r ustidagi tikanli sim spirali.
 	const bool bAlongX = SizeM.X >= SizeM.Y;
 	const float Len = (bAlongX ? SizeM.X : SizeM.Y) * 100.f;
 	const FVector C = CenterM * 100.f;
-	const float Top = C.Z + SizeM.Z * 50.f + 20.f;
+	const float Top = C.Z + SizeM.Z * 50.f + WireNetH + 10.f;
 	const int32 N = FMath::Max(1, FMath::RoundToInt(Len / WireLen));
 	const float ScaleX = Len / (N * WireLen);
 	for (int32 i = 0; i < N; ++i)
@@ -371,6 +372,76 @@ void ABurgutGreybox::DressBarbedWire(const FVector& CenterM, const FVector& Size
 		const float Along = -Len * 0.5f + i * WireLen * ScaleX + 4.f * ScaleX;
 		const FVector Pos = bAlongX ? FVector(C.X + Along, C.Y, Top) : FVector(C.X, C.Y + Along, Top);
 		AddInstance(BarbedWireMesh, FTransform(FRotator(0.f, bAlongX ? 0.f : 90.f, 0.f), Pos, FVector(ScaleX, 1.f, 1.f)));
+	}
+}
+
+UInstancedStaticMeshComponent* ABurgutGreybox::GetWireNetInstances(const TCHAR* KeyName, bool bShadows)
+{
+	const FName Key(KeyName);
+	if (TObjectPtr<UInstancedStaticMeshComponent>* Found = DressInstances.Find(Key))
+	{
+		return Found->Get();
+	}
+	UInstancedStaticMeshComponent* Ism = NewObject<UInstancedStaticMeshComponent>(this, MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), Key));
+	Ism->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+	Ism->SetStaticMesh(CubeMesh);
+	Ism->SetupAttachment(RootComponent);
+	Ism->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ism->SetCastShadow(bShadows);
+	// Rux qoplangan och kulrang metall: tunda qorong'i osmon fonida ko'rinib tursin.
+	if (GridGrayMat)
+	{
+		Ism->SetMaterial(0, GridGrayMat);
+	}
+	Ism->RegisterComponent();
+	DressInstances.Add(Key, Ism);
+	return Ism;
+}
+
+void ABurgutGreybox::DressWireFence(const FVector& CenterM, const FVector& SizeM)
+{
+	// Devor ustidagi sim to'r: har ~2,5 m da metall ustun, orasida 5 qator gorizontal sim
+	// va har oraliqda X shaklidagi ikki sim (to'r ko'rinishi). To'qnashuvi yo'q: devorning o'zi to'sadi.
+	if (!CubeMesh)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* Posts = GetWireNetInstances(TEXT("WireNet_Posts"), true);
+	UInstancedStaticMeshComponent* Strands = GetWireNetInstances(TEXT("WireNet_Strands"), false);
+
+	const bool bAlongX = SizeM.X >= SizeM.Y;
+	const float Len = (bAlongX ? SizeM.X : SizeM.Y) * 100.f;
+	const FVector C = CenterM * 100.f;
+	const float Top = C.Z + SizeM.Z * 50.f;
+	const float Yaw = bAlongX ? 0.f : 90.f;
+	const int32 N = FMath::Max(1, FMath::RoundToInt(Len / PanelLen));
+	const float Step = Len / N;
+	auto At = [&](float Along, float Up)
+	{
+		return bAlongX ? FVector(C.X + Along, C.Y, Top + Up) : FVector(C.X, C.Y + Along, Top + Up);
+	};
+
+	// Ustunlar (6 x 6 sm).
+	for (int32 i = 0; i <= N; ++i)
+	{
+		Posts->AddInstance(FTransform(FRotator::ZeroRotator, At(-Len * 0.5f + i * Step, WireNetH * 0.5f), FVector(0.06f, 0.06f, WireNetH / 100.f)), false);
+	}
+
+	// Gorizontal simlar (2,5 sm).
+	for (int32 k = 0; k < 5; ++k)
+	{
+		const float Up = 12.f + k * (WireNetH - 14.f) / 4.f;
+		Strands->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), At(0.f, Up), FVector(Len / 100.f, 0.025f, 0.025f)), false);
+	}
+
+	// Har oraliqda X shaklidagi simlar.
+	const float DiagLen = FMath::Sqrt(FMath::Square(Step) + FMath::Square(WireNetH - 12.f));
+	const float Pitch = FMath::RadiansToDegrees(FMath::Atan2(WireNetH - 12.f, Step));
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FVector Mid = At(-Len * 0.5f + (i + 0.5f) * Step, 6.f + WireNetH * 0.5f);
+		Strands->AddInstance(FTransform(FRotator(Pitch, Yaw, 0.f), Mid, FVector(DiagLen / 100.f, 0.02f, 0.02f)), false);
+		Strands->AddInstance(FTransform(FRotator(-Pitch, Yaw, 0.f), Mid, FVector(DiagLen / 100.f, 0.02f, 0.02f)), false);
 	}
 }
 
@@ -426,8 +497,14 @@ void ABurgutGreybox::DressBase()
 		}
 		else if (N.StartsWith(TEXT("Fence_")))
 		{
-			DressWall(C, S, false, false);
+			// Perimetr: yaxlit 4 m beton devor (kubning o'zi beton material bilan), ustida sim to'r va tikanli sim.
+			if (ConcreteMat && Piece.Comp)
+			{
+				Piece.Comp->SetMaterial(0, ConcreteMat);
+			}
+			DressWireFence(C, S);
 			DressBarbedWire(C, S);
+			bReplaced = false;
 		}
 		else if (N.Contains(TEXT("Roof")))
 		{

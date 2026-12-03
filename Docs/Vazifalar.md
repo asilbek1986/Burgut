@@ -51,3 +51,10 @@ Keyingi safar kod yozilganda shu ro'yxatdan qo'shiladi.
 - [x] 5 ta M_Burgut materialiga "Instanced Static Meshes" belgisi qo'yildi (Tools/fix_ism_usage.py).
 - [ ] /Game/Burgut/NorwayEnvironment/M_CourtyardMesh_20261203_230455_856289 materiali kompilyatsiya bo'lmayapti (o'yinda oddiy material chiqadi).
 - [ ] -BurgutShot sinovida qahramon hovliga ko'chirilgach 8 soniyada halok bo'ldi: hovli skrinshoti uchun xavfsizroq nuqta tanlash.
+
+## Perimetr devori (4-dekabr, tun)
+- [x] Perimetr: 4 m beton devor, ustida 1,2 m sim to'r (ustunlar, gorizontal va X shaklidagi simlar) va tikanli sim spirali.
+- [x] Devor ko'rinadigan Norway bazasi chegarasiga moslandi: PerimeterNorthM=54.5, PerimeterSouthM=52.9, PerimeterHalfWidthM=76.8, shimoliy darvoza 14 m (Tools/perimeter_wall.py).
+- [x] Burgut_Base endi faqat perimetrini ko'rsatadi (bShowOnlyPerimeter); eski past to'siq Norway_Perimeter_Wire yashirildi (o'chirilmagan). Darajaning eski nusxasi: Docs/Zaxira_2026-12-03_kech/Lvl_Norway.umap
+- [ ] MUHIM: o'yin mantig'i (terminal, generator, kamera xonasi, soqchi yo'llari) 80 x 80 m lik maket bo'yicha, ko'rinadigan Norway binolari esa boshqa joylarda. Ikkalasini bir-biriga moslash kerak.
+- [ ] Janubiy darvozadagi Norway yog'och to'sig'i (to'siq panjarasi) darvozani yopib turibdi - tekshirish.
