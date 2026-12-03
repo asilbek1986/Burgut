@@ -21,3 +21,13 @@ Content/MOUT_Fabrication/
 # Zaxira va vaqtinchalik fayllar
 *.bak_burgut
 Config/*.bak*
+
+# Fab, Megascans va Project Nature to'plamlari: katta, Fab'dan qayta yuklanadi
+Content/Fab/
+Content/Megaplant_Library/
+Content/PN_interactiveSpruceForest/
+
+# Loyiha arxivlari va zaxiralar
+*.zip
+*.bak_xarita
+Docs/Zaxira_*/

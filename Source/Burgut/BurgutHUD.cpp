@@ -173,6 +173,31 @@ void ABurgutHUD::DrawHUD()
 				GetTextSize(WipeText, WW, WH, nullptr, 1.5f);
 				DrawText(WipeText, FLinearColor(1.f, 0.3f, 0.2f), CX - WW * 0.5f, 130.f, nullptr, 1.5f);
 			}
+
+			// Kodlarni yuklash chizig'i (terminalda E bosib turilganda).
+			const float Upload = WipeBase->GetUploadProgress();
+			if (Upload > 0.f && !WipeBase->HasCodes())
+			{
+				const float BarW = 320.f;
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), CX - BarW * 0.5f, CY + 130.f, BarW, 10.f);
+				DrawRect(FLinearColor(0.25f, 0.75f, 1.f, 0.95f), CX - BarW * 0.5f, CY + 130.f, BarW * Upload, 10.f);
+				const FString UpText = BTF(TEXT("Kodlar yuklanmoqda: %d%%"), FMath::FloorToInt(Upload * 100.f));
+				float UW = 0.f;
+				float UH = 0.f;
+				GetTextSize(UpText, UW, UH, nullptr, 1.1f);
+				DrawText(UpText, FLinearColor(0.6f, 0.85f, 1.f), CX - UW * 0.5f, CY + 145.f, nullptr, 1.1f);
+			}
+
+			// Vertolyot kelishiga qolgan vaqt.
+			const float EvacLeft = WipeBase->GetEvacTimeLeft();
+			if (EvacLeft > 0.f)
+			{
+				const FString EvacText = BTF(TEXT("Vertolyot kelishiga: %d soniya"), FMath::CeilToInt(EvacLeft));
+				float EW = 0.f;
+				float EH = 0.f;
+				GetTextSize(EvacText, EW, EH, nullptr, 1.5f);
+				DrawText(EvacText, FLinearColor(0.5f, 0.85f, 1.f), CX - EW * 0.5f, 160.f, nullptr, 1.5f);
+			}
 		}
 
 		// Davolanish jarayoni.
@@ -501,11 +526,11 @@ bool ABurgutHUD::DrawMissionScreens(ABurgutCharacter* Hero)
 		DrawCenteredLines({ BT(TEXT("MISSIYA BAJARILDI")) }, H * 0.14f, 2.6f, FLinearColor(0.45f, 1.f, 0.5f));
 		DrawCenteredLines({ BT(TEXT("Kodlar qo'lga kiritildi. Burgut evakuatsiya qilindi.")) }, H * 0.26f, 1.3f, Body);
 		DrawCenteredLines({
-			FString::Printf(TEXT("Vaqt: %d:%02d"), Minutes, Seconds),
-			FString::Printf(TEXT("Trevogalar: %d"), S.Alarms),
-			FString::Printf(TEXT("Zararsizlantirilgan: %d (shundan ovozsiz: %d)"), S.Kills, S.SilentKills),
-			FString::Printf(TEXT("Otilgan o'qlar: %d   Aniqlik: %d%%"), S.ShotsFired, Accuracy),
-			FString::Printf(TEXT("Saqlashlar: %d / %d"), S.SavesUsed, Mission->MaxSaves),
+			BTF(TEXT("Vaqt: %d:%02d"), Minutes, Seconds),
+			BTF(TEXT("Trevogalar: %d"), S.Alarms),
+			BTF(TEXT("Zararsizlantirilgan: %d (shundan ovozsiz: %d)"), S.Kills, S.SilentKills),
+			BTF(TEXT("Otilgan o'qlar: %d   Aniqlik: %d%%"), S.ShotsFired, Accuracy),
+			BTF(TEXT("Saqlashlar: %d / %d"), S.SavesUsed, Mission->MaxSaves),
 		}, H * 0.36f, 1.3f, Body);
 		DrawCenteredLines({ BTF(TEXT("Baho: %s"), *Rating) }, H * 0.66f, 1.5f, Title);
 		DrawCenteredLines({ BT(TEXT("ENTER - missiyani qaytadan o'ynash")) }, H * 0.82f, 1.3f, Hint);

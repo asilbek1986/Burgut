@@ -1,6 +1,7 @@
 // Burgut - 1-missiya: Norvegiya radar bazasining greybox maketi (oddiy kublardan).
-// Tarkibi: yer, start tepaligi, sim to'siq (darvoza + yashirin teshik), qo'riqchi minoralari,
-// radar minorasi, kazarma, garaj, yuk mashinasi, bosh bino ichida server xonasi, vertolyot maydonchasi.
+// Joylashuv Docs\Mission1_Map.png xaritasiga mos. Zonalar:
+// 1 tepalik, 2 perimetr (A teshik, B darvoza, C quvur, shimoliy darvoza), 3 hovli (kazarma, generator,
+// kamera xonasi, garaj, yashiklar), 4 bosh bino va server xonasi, 5 vertolyot maydonchasi.
 // Missiya: server xonasiga kirib kodlarni olish, keyin vertolyot maydonchasiga yetish.
 //
 // O'lchamlar metrda yozilgan (1 m = 100 Unreal birligi). Shimol = +X.
@@ -9,6 +10,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Math/RandomStream.h"
 #include "BurgutGreybox.generated.h"
 
 class ABurgutCharacter;
@@ -18,6 +20,17 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class USpotLightComponent;
 class UMaterialInterface;
+class UInstancedStaticMeshComponent;
+class USkeletalMesh;
+
+/** Greybox kubi haqida yozuv: haqiqiy model bilan almashtirish uchun. */
+struct FGreyPiece
+{
+	FString Name;
+	FVector CenterM = FVector::ZeroVector;
+	FVector SizeM = FVector::ZeroVector;
+	UStaticMeshComponent* Comp = nullptr;
+};
 
 /** Taktik xarita uchun bitta to'rtburchak (mahalliy metrlarda). O'lchami 0 bo'lsa - faqat yozuv. */
 struct FBurgutMapRect
@@ -51,8 +64,8 @@ public:
 	bool HasCodes() const { return bHasCodes; }
 	bool IsMissionComplete() const { return bMissionComplete; }
 
-	static FVector2D GetTerminalPosM() { return FVector2D(22.f, -10.f); }
-	static FVector2D GetGeneratorPosM() { return FVector2D(-22.f, -31.f); }
+	static FVector2D GetTerminalPosM() { return FVector2D(22.f, 9.f); }
+	static FVector2D GetGeneratorPosM() { return FVector2D(1.f, 0.f); }
 
 	/** Nuqta yoritilganmi: projektor nuri yoki soqchi fonari ostida, to'siqsiz. Kunduzi doim true. */
 	bool IsPointLit(const FVector& WorldPos, const AActor* IgnoreActor) const;
@@ -65,6 +78,23 @@ public:
 	/** Saqlash: baza holatini yozib oladi / tiklaydi. */
 	void CaptureCheckpoint(FBurgutCheckpoint& OutCheckpoint) const;
 	void ApplyCheckpoint(const FBurgutCheckpoint& Checkpoint);
+
+	/** Kodlarni yuklash jarayoni: 0..1 (terminalda E bosib turiladi). */
+	float GetUploadProgress() const { return bHasCodes ? 1.f : UploadProgress; }
+
+	/** Vertolyot kelishiga qolgan vaqt, soniya (-1 = chaqirilmagan yoki allaqachon qo'ngan). */
+	float GetEvacTimeLeft() const { return (bEvacCalled && EvacTimer > 0.f && !bMissionComplete) ? EvacTimer : -1.f; }
+
+	/** Vertolyot maydonchaga qo'nganmi. */
+	bool IsHelicopterLanded() const { return bEvacCalled && EvacTimer <= 0.f; }
+
+	/** Kodlarni serverdan yuklash necha soniya davom etadi. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Missiya")
+	float UploadSeconds = 40.f;
+
+	/** Shimoliy darvozadan chiqqandan keyin vertolyot necha soniyada keladi. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Missiya")
+	float EvacSeconds = 60.f;
 
 	/** Trevogadan keyin kodlar o'chirilguncha qolgan vaqt, soniya (-1 = hisob yo'q). */
 	float GetWipeTimeLeft() const { return (WipeTimer > 0.f && !bHasCodes) ? WipeTimer : -1.f; }
@@ -86,7 +116,36 @@ public:
 	/** Qor bo'roni: quyuq tuman, shamol qadam tovushini bosadi. */
 	UPROPERTY(EditAnywhere, Category = "Burgut")
 	bool bSnowStorm = true;
-	static FVector2D GetHelipadPosM() { return FVector2D(55.f, -20.f); }
+	static FVector2D GetHelipadPosM() { return FVector2D(55.f, 0.f); }
+
+	/** Darajada tayyor tog'-manzara (yer, osmon, o'rmon) bo'lsa: o'z yerimiz, tepaligimiz,
+	 *  daraxtlarimiz va osmon sozlamalarimiz o'chiriladi. O'yinchi bazaning janubidan boshlaydi. */
+	UPROPERTY(EditAnywhere, Category = "Burgut")
+	bool bUseLevelEnvironment = false;
+
+	/** Tayyor manzarada o'yinchi bazadan qancha janubda (metr) boshlaydi. */
+	UPROPERTY(EditAnywhere, Category = "Burgut")
+	float StartDistanceM = 100.f;
+
+	/** Yonib turgan derazalarning yorqinligi. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Tun")
+	float WindowGlowStrength = 6.f;
+
+	/** Tungi ekspozitsiya (EV). Kattaroq son - yorug'roq tasvir. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Tun")
+	float NightExposureEV = 1.5f;
+
+	/** Oy nuri kuchi (lyuks). */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Tun")
+	float MoonLux = 0.6f;
+
+	/** Osmon yorug'ligi kuchi (atrofga tarqaladigan nur). */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Tun")
+	float SkyLightIntensity = 0.6f;
+
+	/** Kublar ustidan haqiqiy modellar (MOUT, Megascans, qarag'aylar). O'chirilsa - oddiy kulrang maket. */
+	UPROPERTY(EditAnywhere, Category = "Burgut")
+	bool bRealModels = true;
 
 	/** O'yin boshlanganda soqchilarni joylashtirish. */
 	UPROPERTY(EditAnywhere, Category = "Burgut")
@@ -97,10 +156,12 @@ protected:
 
 private:
 	UStaticMeshComponent* AddBox(const TCHAR* Name, const FVector& CenterM, const FVector& SizeM, float YawDeg = 0.f, const TCHAR* MapLabel = nullptr);
+	UStaticMeshComponent* AddRamp(const TCHAR* Name, const FVector& CenterM, const FVector& SizeM, float YawDeg, float PitchDeg);
 	void AddMapLabel(const TCHAR* Label, const FVector2D& PosM);
 	void AddLight(const TCHAR* Name, const FVector& PosM, float Candelas);
 	void AddProjector(const TCHAR* Name, const FVector& PosM, float YawDeg, float PitchDeg, bool bSweep);
 	void ApplyEnvironment();
+	void StartSelfShots();
 	void SetGeneratorOn(bool bOn, bool bNotifyGuards = true);
 	bool IsHeroNear(const ABurgutCharacter* Hero, const FVector2D& PosM, float RadiusM) const;
 	ABurgutGuard* SpawnGuard(const TArray<FVector>& PointsM);
@@ -111,6 +172,8 @@ private:
 	void UpdateRadioCheck(float DeltaSeconds, ABurgutCharacter* Hero);
 	void UpdateReinforcements(float DeltaSeconds, ABurgutCharacter* Hero);
 	void UpdateMissionFlow(float DeltaSeconds, ABurgutCharacter* Hero);
+	void UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero);
+	bool ReplaceCollision(UStaticMeshComponent* GreyComp, const UStaticMesh* Mesh) const;
 	void FailMission(ABurgutCharacter* Hero, const FString& Reason);
 
 	/** Mahalliy metr koordinatasini dunyo koordinatasiga (sm) aylantiradi. */
@@ -130,6 +193,62 @@ private:
 	TObjectPtr<UMaterialInterface> GridDarkMat;
 
 	void ApplyMaterial(UStaticMeshComponent* Comp, const FString& Name) const;
+
+	// --- Haqiqiy modellar (BurgutGreyboxDress.cpp) ---
+	void LoadDressAssets();
+	void DressBase();
+	void DressEnvironment();
+	void DressWall(const FVector& CenterM, const FVector& SizeM, bool bWindows, bool bDoorInMiddle, float GlowOffsetM = 0.f);
+	void DressSlab(const FVector& CenterM, const FVector& SizeM);
+	void DressBarbedWire(const FVector& CenterM, const FVector& SizeM);
+	void AddInstance(UStaticMesh* Mesh, const FTransform& LocalCm, bool bCollide = false, UMaterialInterface* Override = nullptr);
+	class UPointLightComponent* AddAreaLight(const FVector& PosM, const FLinearColor& Color, float Candelas, float RadiusCm, bool bShadows, bool bCountsForStealth);
+	void AddWallLamp(const FVector& PosM, float OutwardYawDeg);
+	void AddPoleLamp(const FVector& PosM, float YawDeg);
+
+	FRandomStream WindowRand;
+	UPROPERTY() TObjectPtr<UMaterialInterface> WindowGlowMat;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> GlowWarm;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> GlowCool;
+	UPROPERTY() TObjectPtr<UStaticMesh> WallLampMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> PoleLampMesh;
+	/** Generatorga ulangan barcha bezak chiroqlar (deraza, eshik, ustun). */
+	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> AreaLights;
+	/** Shulardan o'yinchini ko'rinadigan qiladiganlari (eshik va ustun chiroqlari). */
+	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> StealthLights;
+	/** Yonib turgan derazalar qatlami (generator o'chsa so'nadi). */
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> GlowInstances;
+	void AddSingleMesh(UStaticMesh* Mesh, const FVector& PosCm, float YawDeg, const FVector& Scale, bool bCollide = false);
+	void HideGreybox(UStaticMeshComponent* Comp);
+	void FixBrokenMaterials(class UMeshComponent* Comp, UStaticMesh* Mesh) const;
+
+	UPROPERTY() TObjectPtr<UMaterialInterface> BreezeBlockMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> ConcreteMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> SnowFreshMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> SnowTrampledMat;
+
+	TArray<FGreyPiece> GreyPieces;
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> DressInstances;
+
+	UPROPERTY() TObjectPtr<UStaticMesh> WallFullMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> WallHalfMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> WallWindowMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> WallDoorMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> FloorMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> HangarMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> GuardTowerMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> RadioTowerMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> MobileRadarMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> SnowGroundMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> SnowBankMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> RockySnowMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> LedgeRockMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> BoulderMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> BarbedWireMesh;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> SpruceMeshes;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> SmallSpruceMeshes;
 
 	TArray<FBurgutMapRect> MapRects;
 
@@ -169,4 +288,10 @@ private:
 
 	bool bHasCodes = false;
 	bool bMissionComplete = false;
+
+	// Kodlarni yuklash (40 s) va evakuatsiya (60 s)
+	float UploadProgress = 0.f;
+	int32 LastShotsFired = -1;
+	bool bEvacCalled = false;
+	float EvacTimer = -1.f;
 };

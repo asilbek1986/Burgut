@@ -50,6 +50,10 @@ struct FBurgutCheckpoint
 	bool bHasCodes = false;
 	bool bReinforcementsSent = false;
 	TArray<FBurgutDeadGuard> DeadGuards;
+	float WipeTimer = -1.f;
+	float RadioTimer = 0.f;
+	bool bEvacCalled = false;
+	float EvacTimer = -1.f;
 };
 
 struct FBurgutMissionStats
