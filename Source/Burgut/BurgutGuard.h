@@ -53,6 +53,14 @@ public:
 	void SetStationary(float ScanYawDeg, float ScanHalfAngleDeg);
 	bool IsStationary() const { return bStationary; }
 
+	/** Juft patrul: bAsFollower bo'lsa sherigining ortidan yuradi. Sherigi jim yo'qolsa, ~6 soniyada sezadi va borib tekshiradi. */
+	void SetPartner(ABurgutGuard* Other, bool bAsFollower);
+	bool HasPartner() const { return Partner.IsValid(); }
+
+	/** Smena almashinuvi: kazarmaga kirib dam oladi, keyin patrulga qaytadi. Trevogada darhol to'xtatiladi. */
+	void GoOnBreak(const FVector& DoorPoint, const FVector& RestPoint, float RestSeconds);
+	bool IsOnBreak() const { return BreakPhase != 0; }
+
 	/** Ratsiya yoki kamera orqali trevoga: berilgan joyga qarab trevogaga o'tadi. */
 	void AlertTo(const FVector& Location);
 	FVector GetLastKnownLocation() const { return LastKnownLocation; }
@@ -108,6 +116,14 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Burgut|Guard")
 	float ShotDamage = 12.f;
 
+	/** O'yinchini ko'zdan yo'qotgach qancha soniya qidiradi, keyin tinchlanib postiga qaytadi. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Guard")
+	float SearchDuration = 20.f;
+
+	/** Qidiruv radiusining eng kattasi, sm (18 m). */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Guard")
+	float SearchMaxRadius = 1800.f;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -119,6 +135,11 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Burgut")
 	TObjectPtr<UStaticMeshComponent> Visor;
+
+	/** Ko'rinadigan tashqi qiyofa: Swat Guy (Mixamo). Manny ko'rinmas holda animatsiyani boshqaradi,
+	 *  bu model esa IK Retargeter orqali uning pozasini real vaqtda takrorlaydi. */
+	UPROPERTY(VisibleAnywhere, Category = "Burgut")
+	TObjectPtr<USkeletalMeshComponent> Outfit;
 
 	/** Qo'ldagi AK-47. */
 	UPROPERTY(VisibleAnywhere, Category = "Burgut")
@@ -139,6 +160,33 @@ private:
 	void FaceTowards(const FVector& Target, float DeltaSeconds);
 	void FollowPatrol(float DeltaSeconds);
 	void ScanArea(float DeltaSeconds);
+	void FollowPartner(float DeltaSeconds);
+	void UpdateBreak(float DeltaSeconds);
+
+	// Qidiruv: o'yinchi ko'zdan yo'qolganda soqchilar tarqalib, har biri boshqa joyni tekshiradi.
+	void UpdateSearch(float DeltaSeconds);
+	void PickSearchPoint();
+	bool bSearching = false;
+	FVector SearchCenter = FVector::ZeroVector;
+	FVector SearchTarget = FVector::ZeroVector;
+	TArray<FVector> SearchVisited;
+	int32 SearchPointsDone = 0;
+	float SearchPointTimer = 0.f;
+	float SearchLookTimer = 0.f;
+	float SearchLookTotal = 0.f;
+	float SearchBaseYaw = 0.f;
+
+	// Juft patrul
+	TWeakObjectPtr<ABurgutGuard> Partner;
+	bool bFollower = false;
+	bool bPartnerLossHandled = false;
+	float PartnerMissingTime = 0.f;
+
+	// Smena: 0 - yo'q, 1 - eshikka boradi, 2 - ichkariga kiradi, 3 - dam oladi, 4 - eshikdan chiqadi
+	int32 BreakPhase = 0;
+	FVector BreakDoor = FVector::ZeroVector;
+	FVector BreakRest = FVector::ZeroVector;
+	float BreakTimer = 0.f;
 
 	/** NavMesh bo'lsa yo'l quradi; bo'lmasa to'g'ri yo'nalish + to'siqni aylanib o'tish. */
 	void RebuildPath(const FVector& Target);

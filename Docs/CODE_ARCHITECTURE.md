@@ -1,0 +1,2 @@
+﻿# BURGUT architecture
+Burgut game module depends on BurgutAI. Character, Guard, EnemyBase and Agent separately inherit ACharacter. Agent owns Mind and Health; AgentController inherits AIController. HeroBase, AllyBase and AgentEnemyBase inherit Agent; Hammer inherits HeroBase. Greybox manages environment, cameras, objectives and spawning. MissionState is GameInstanceSubsystem; Team and Ammo are WorldSubsystems. Proposed shared agent interface and incremental migration, not implemented.

@@ -1,0 +1,10 @@
+﻿# TASK TRACKER v1.1
+B-001 PARTIAL: inventory and selected implementation review complete; remaining full review pending.
+B-002 Blueprint/plugins audit pending.
+B-003 file inventory pending.
+B-004 backup pending.
+B-005 compile pending.
+B-006 gameplay test pending.
+B-007 GDD pending.
+B-008 through B-090 pending; individual registry not yet written.
+B-091 safe cleanup pending after backup. No deletion.

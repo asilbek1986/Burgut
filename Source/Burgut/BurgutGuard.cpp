@@ -7,6 +7,7 @@
 #include "BurgutMissionState.h"
 #include "BurgutSettings.h"
 #include "BurgutSound.h"
+#include "BurgutTeamSubsystem.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -95,6 +96,18 @@ ABurgutGuard::ABurgutGuard()
 		Head->SetVisibility(false);
 		Visor->SetVisibility(false);
 	}
+	// Swat Guy qiyofasi: Manny animatsiyasini IK Retargeter orqali takrorlaydi.
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> SwatMesh(TEXT("/Game/Burgut_Assets/Characters/SwatGuy/SK_SwatGuy.SK_SwatGuy"));
+	// Animatsiya klassi (IK Rig plaginiga bog'liq) BeginPlay'da yuklanadi: konstruktor plaginlardan oldin ishlaydi.
+	Outfit = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Outfit"));
+	Outfit->SetupAttachment(GetMesh());
+	Outfit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Outfit->SetVisibility(false);
+	if (bHasManny && SwatMesh.Succeeded())
+	{
+		Outfit->SetSkeletalMesh(SwatMesh.Object);
+	}
+
 	IdleAnim = IdleFinder.Succeeded() ? IdleFinder.Object : nullptr;
 	WalkAnim = WalkFinder.Succeeded() ? WalkFinder.Object : nullptr;
 	JogAnim = JogFinder.Succeeded() ? JogFinder.Object : nullptr;
@@ -153,6 +166,25 @@ void ABurgutGuard::BeginPlay()
 		if (Seq)
 		{
 			Seq->bForceRootLock = true;
+		}
+	}
+
+	// Swat Guy qiyofasi: Manny yashirin holda animatsiyani boshqaradi, Swat Guy IK Retargeter orqali uni takrorlaydi.
+	if (Outfit && Outfit->GetSkeletalMeshAsset())
+	{
+		UClass* SwatAnimClass = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/Burgut_Assets/Characters/SwatGuy/Retarget/ABP_SwatGuy_Retarget.ABP_SwatGuy_Retarget_C"));
+		if (SwatAnimClass)
+		{
+			Outfit->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+			Outfit->SetAnimInstanceClass(SwatAnimClass);
+			Outfit->SetVisibility(true);
+			// Manny yashirin, lekin suyaklari har kadrda yangilanadi (Swat Guy undan poza oladi).
+			GetMesh()->SetVisibility(false, false);
+			GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("BURGUT: ABP_SwatGuy_Retarget topilmadi - soqchi Manny ko'rinishida qoladi"));
 		}
 	}
 
@@ -363,6 +395,29 @@ void ABurgutGuard::UpdateAwareness(float DeltaSeconds)
 		}
 	}
 
+	// Juft patrul: sherigi jim yo'qolsa (pichoq, ovozsiz o'q), ~6 soniyada sezadi va oxirgi joyiga borib tekshiradi.
+	// Jasadni ko'rsa - yuqoridagi tekshiruv trevoga ko'taradi. 30 soniya qidirib topolmasa, qidirishni to'xtatadi.
+	if (const ABurgutGuard* P = Partner.Get())
+	{
+		if (P->State == EBurgutGuardState::Dead && !P->bBodyDiscovered && State != EBurgutGuardState::Alert)
+		{
+			PartnerMissingTime += DeltaSeconds;
+			if (PartnerMissingTime > 6.f && PartnerMissingTime < 36.f)
+			{
+				if (!bPartnerLossHandled)
+				{
+					bPartnerLossHandled = true;
+					Investigate(P->GetActorLocation());
+				}
+				if (State == EBurgutGuardState::Suspicious)
+				{
+					LastKnownLocation = P->GetActorLocation();
+					Suspicion = FMath::Max(Suspicion, 0.8f);
+				}
+			}
+		}
+	}
+
 	if (!bSeesPlayer)
 	{
 		TimeSinceSeen += DeltaSeconds;
@@ -385,7 +440,7 @@ void ABurgutGuard::UpdateAwareness(float DeltaSeconds)
 	{
 		State = EBurgutGuardState::Patrol;
 	}
-	else if (State == EBurgutGuardState::Alert && TimeSinceSeen > 20.f)
+	else if (State == EBurgutGuardState::Alert && TimeSinceSeen > SearchDuration)
 	{
 		// Uzoq vaqt topolmasa, tinchlanadi, lekin shubhada qoladi.
 		State = EBurgutGuardState::Suspicious;
@@ -421,6 +476,19 @@ void ABurgutGuard::ReportNoise(UWorld* World, const FVector& Location, float Rad
 	if (!World)
 	{
 		return;
+	}
+
+	// Yangi BurgutAI dushmanlari ham eshitsin. Soqchi otayotgan bo'lsa - u nishonga olgan joyni bildiradi.
+	{
+		FVector AILocation = Location;
+		if (const ABurgutGuard* Shooter = Cast<ABurgutGuard>(Instigator))
+		{
+			if (!Shooter->GetLastKnownLocation().IsZero())
+			{
+				AILocation = Shooter->GetLastKnownLocation();
+			}
+		}
+		UBurgutTeamSubsystem::ReportNoiseInWorld(World, AILocation, bGunshot ? EBurgutNoiseType::Gunshot : EBurgutNoiseType::Footstep, Instigator);
 	}
 
 	for (TActorIterator<ABurgutGuard> It(World); It; ++It)
@@ -501,6 +569,7 @@ void ABurgutGuard::BecomeAlert(bool bUseRadio)
 
 	const bool bWasAlert = State == EBurgutGuardState::Alert;
 	State = EBurgutGuardState::Alert;
+	BreakPhase = 0;   // dam olayotgan bo'lsa ham darhol chiqadi
 	Suspicion = 1.f;
 	if (!bSeesPlayer)
 	{
@@ -529,6 +598,12 @@ void ABurgutGuard::UpdateBehavior(float DeltaSeconds)
 {
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 
+	// O'yinchini yana ko'rsa yoki trevoga tugasa - qidiruv to'xtaydi.
+	if (State != EBurgutGuardState::Alert || bSeesPlayer)
+	{
+		bSearching = false;
+	}
+
 	switch (State)
 	{
 	case EBurgutGuardState::Patrol:
@@ -536,6 +611,14 @@ void ABurgutGuard::UpdateBehavior(float DeltaSeconds)
 		if (bStationary)
 		{
 			ScanArea(DeltaSeconds);
+		}
+		else if (BreakPhase != 0)
+		{
+			UpdateBreak(DeltaSeconds);
+		}
+		else if (bFollower && Partner.IsValid() && Partner->State != EBurgutGuardState::Dead)
+		{
+			FollowPartner(DeltaSeconds);
 		}
 		else
 		{
@@ -580,19 +663,139 @@ void ABurgutGuard::UpdateBehavior(float DeltaSeconds)
 		{
 			FaceTowards(LastKnownLocation, DeltaSeconds);
 		}
-		else if (MoveTowards(LastKnownLocation))
+		else
 		{
-			// Oxirgi ko'rgan joyiga yetdi - atrofga qaraydi.
-			LookAroundYaw += 70.f * DeltaSeconds;
-			FRotator Rot = GetActorRotation();
-			Rot.Yaw += 70.f * DeltaSeconds;
-			SetActorRotation(Rot);
+			// Ko'zdan yo'qotdi - qidiradi.
+			UpdateSearch(DeltaSeconds);
 		}
 		break;
 
 	default:
 		break;
 	}
+}
+
+// ---------------- Qidiruv ----------------
+
+void ABurgutGuard::UpdateSearch(float DeltaSeconds)
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+
+	// Yangi ma'lumot (birinchi marta yoki yangi shovqin/ratsiya xabari) - avval o'sha joyga yuguradi.
+	if (!bSearching || FVector::Dist2D(SearchCenter, LastKnownLocation) > 300.f)
+	{
+		bSearching = true;
+		SearchCenter = LastKnownLocation;
+		SearchTarget = LastKnownLocation;
+		SearchVisited.Reset();
+		SearchPointsDone = 0;
+		SearchPointTimer = 0.f;
+		SearchLookTimer = 0.f;
+	}
+
+	// Oxirgi joygacha yuguradi, keyin ehtiyotkorlik bilan yurib qidiradi.
+	Move->MaxWalkSpeed = SearchPointsDone == 0 ? AlertSpeed : AlertSpeed * 0.55f;
+
+	// Nuqtaga yetib kelgan - to'xtab, chapga-o'ngga qaraydi.
+	if (SearchLookTimer > 0.f)
+	{
+		SearchLookTimer -= DeltaSeconds;
+		const float T = SearchLookTotal - SearchLookTimer;
+		const float Yaw = SearchBaseYaw + 75.f * FMath::Sin(T * 1.8f);
+		SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0.f, Yaw, 0.f), DeltaSeconds, 4.f));
+		return;
+	}
+
+	SearchPointTimer += DeltaSeconds;
+	if (MoveTowards(SearchTarget) || SearchPointTimer > 8.f)
+	{
+		SearchVisited.Add(SearchTarget);
+		++SearchPointsDone;
+		SearchLookTotal = FMath::FRandRange(2.f, 3.5f);
+		SearchLookTimer = SearchLookTotal;
+		SearchBaseYaw = GetActorRotation().Yaw;
+		SearchPointTimer = 0.f;
+		// Keyingi nuqtani hozir tanlaymiz - boshqa soqchilar uni "band" deb ko'radi.
+		PickSearchPoint();
+	}
+}
+
+void ABurgutGuard::PickSearchPoint()
+{
+	UWorld* World = GetWorld();
+	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	const bool bHasNav = NavSys && NavSys->GetDefaultNavDataInstance(FNavigationSystem::DontCreate);
+
+	// Har tekshirilgan nuqtadan keyin qidiruv doirasi kengayadi.
+	const float Radius = FMath::Min(600.f + SearchPointsDone * 300.f, SearchMaxRadius);
+	const FVector EyeOffset(0.f, 0.f, 60.f);
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardSearch), false, this);
+	if (APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		Params.AddIgnoredActor(Player);
+	}
+
+	float BestScore = -1.0e9f;
+	FVector Best = SearchCenter;
+
+	for (int32 Try = 0; Try < 12; ++Try)
+	{
+		FVector Candidate;
+		FNavLocation NavPoint;
+		if (bHasNav && NavSys->GetRandomReachablePointInRadius(SearchCenter, Radius, NavPoint))
+		{
+			Candidate = NavPoint.Location;
+		}
+		else
+		{
+			const float Angle = FMath::FRandRange(0.f, 2.f * PI);
+			const float Dist = FMath::FRandRange(300.f, Radius);
+			Candidate = SearchCenter + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * Dist;
+			Candidate.Z = GetActorLocation().Z;
+		}
+
+		float Score = FMath::FRandRange(0.f, 0.5f);
+
+		// Oxirgi joydan ko'rinmaydigan nuqta (burchak orqasi, bino ichi) - o'yinchi aynan shu yerga yashiringan bo'lishi mumkin.
+		FHitResult Hit;
+		if (World->LineTraceSingleByChannel(Hit, SearchCenter + EyeOffset, Candidate + EyeOffset, ECC_Visibility, Params))
+		{
+			Score += 2.f;
+		}
+
+		// Boshqa soqchilar tekshirayotgan joydan uzoqroq - tarqalib qidirishadi.
+		for (TActorIterator<ABurgutGuard> It(World); It; ++It)
+		{
+			const ABurgutGuard* Other = *It;
+			if (Other == this || !Other->bSearching || Other->State != EBurgutGuardState::Alert)
+			{
+				continue;
+			}
+			const float D = FMath::Min(FVector::Dist2D(Other->SearchTarget, Candidate), FVector::Dist2D(Other->GetActorLocation(), Candidate));
+			Score += D < 500.f ? -3.f : FMath::Min(D, 1500.f) / 1500.f;
+		}
+
+		// O'zi tekshirgan joyga qaytmaydi.
+		for (const FVector& Seen : SearchVisited)
+		{
+			if (FVector::Dist2D(Seen, Candidate) < 400.f)
+			{
+				Score -= 2.f;
+			}
+		}
+
+		// Juda uzoqqa ketmaydi.
+		Score -= FVector::Dist2D(GetActorLocation(), Candidate) / 3000.f;
+
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			Best = Candidate;
+		}
+	}
+
+	SearchTarget = Best;
 }
 
 bool ABurgutGuard::MoveTowards(const FVector& Target)
@@ -756,6 +959,88 @@ void ABurgutGuard::FollowPatrol(float DeltaSeconds)
 	}
 }
 
+void ABurgutGuard::SetPartner(ABurgutGuard* Other, bool bAsFollower)
+{
+	Partner = Other;
+	bFollower = bAsFollower && Other != nullptr;
+	bPartnerLossHandled = false;
+	PartnerMissingTime = 0.f;
+}
+
+void ABurgutGuard::FollowPartner(float DeltaSeconds)
+{
+	const ABurgutGuard* Leader = Partner.Get();
+	if (!Leader)
+	{
+		return;
+	}
+
+	// Sherigidan 2.6 m orqada, 0.9 m o'ngda yuradi (juda yaqin bo'lsa, bittasini o'ldirish imkonsiz bo'lardi).
+	const FVector Fwd = Leader->GetActorForwardVector();
+	const FVector Slot = Leader->GetActorLocation() - Fwd * 260.f + Leader->GetActorRightVector() * 90.f;
+	const float Dist = FVector::Dist2D(GetActorLocation(), Slot);
+
+	// Orqada qolsa, yetib olish uchun tezlashadi.
+	GetCharacterMovement()->MaxWalkSpeed = Dist > 400.f ? PatrolSpeed * 1.4f : PatrolSpeed;
+	if (Dist > 150.f)
+	{
+		MoveTowards(Slot);
+	}
+	else
+	{
+		FaceTowards(GetActorLocation() + Fwd * 300.f, DeltaSeconds);
+	}
+}
+
+void ABurgutGuard::GoOnBreak(const FVector& DoorPoint, const FVector& RestPoint, float RestSeconds)
+{
+	if (State != EBurgutGuardState::Patrol || bStationary || bFollower)
+	{
+		return;
+	}
+	BreakDoor = DoorPoint;
+	BreakRest = RestPoint;
+	BreakTimer = RestSeconds;
+	BreakPhase = 1;
+}
+
+void ABurgutGuard::UpdateBreak(float DeltaSeconds)
+{
+	switch (BreakPhase)
+	{
+	case 1:   // kazarma eshigiga boradi
+		if (MoveTowards(BreakDoor))
+		{
+			BreakPhase = 2;
+		}
+		break;
+	case 2:   // ichkariga kiradi
+		if (MoveTowards(BreakRest))
+		{
+			BreakPhase = 3;
+		}
+		break;
+	case 3:   // dam oladi (bu paytda uning yo'li qo'riqlanmaydi)
+		FaceTowards(BreakDoor, DeltaSeconds);
+		BreakTimer -= DeltaSeconds;
+		if (BreakTimer <= 0.f)
+		{
+			BreakPhase = 4;
+		}
+		break;
+	case 4:   // eshikdan chiqib, patrulga qaytadi
+		if (MoveTowards(BreakDoor))
+		{
+			BreakPhase = 0;
+			WaitTimer = 0.f;
+		}
+		break;
+	default:
+		BreakPhase = 0;
+		break;
+	}
+}
+
 void ABurgutGuard::ShootAtPlayer()
 {
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
@@ -866,6 +1151,13 @@ void ABurgutGuard::RestoreAsDead(const FVector& Location, const FRotator& Rotati
 	SetActorLocationAndRotation(Location, FRotator(0.f, Rotation.Yaw, 0.f));
 	EnterDeadState(true);
 	bLooted = bWasLooted;
+
+	// Saqlangan o'yinda sherigi allaqachon o'lgan - tirik sherik uni qidirib yurmasin.
+	if (ABurgutGuard* P = Partner.Get())
+	{
+		P->bPartnerLossHandled = true;
+		P->PartnerMissingTime = 100.f;
+	}
 }
 
 void ABurgutGuard::Die()

@@ -31,3 +31,17 @@ Content/PN_interactiveSpruceForest/
 *.zip
 *.bak_xarita
 Docs/Zaxira_*/
+
+# Fab/Mixamo to'plamlari (9-dekabr): litsenziya tarqatishni taqiqlaydi, Fab dan qayta yuklanadi
+Content/FreeWeaponSFX/
+Content/Military_Radio/
+Content/__ExternalActors__/Military_Radio/
+Content/__ExternalObjects__/Military_Radio/
+Content/Movies/
+Content/Radar/
+Content/SecurityCameras/
+Content/Burgut_Assets/Characters/SwatGuy/
+*.bak_plagin
+*.bak_burgutai
+*.bak_qidiruv
+*.bak_swatguy

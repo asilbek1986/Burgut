@@ -54,6 +54,7 @@ struct FBurgutCheckpoint
 	float RadioTimer = 0.f;
 	bool bEvacCalled = false;
 	float EvacTimer = -1.f;
+	bool bRadarDisabled = false;
 };
 
 struct FBurgutMissionStats

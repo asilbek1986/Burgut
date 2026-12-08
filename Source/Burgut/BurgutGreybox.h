@@ -116,7 +116,41 @@ public:
 	/** Qor bo'roni: quyuq tuman, shamol qadam tovushini bosadi. */
 	UPROPERTY(EditAnywhere, Category = "Burgut")
 	bool bSnowStorm = true;
+	/** Bazaning o'z (dushman) vertolyot maydonchasi: shimoliy darvoza ro'parasida. */
 	static FVector2D GetHelipadPosM() { return FVector2D(55.f, 0.f); }
+
+	/** Evakuatsiya nuqtasi (bazaning mahalliy metrlarida). Lvl_Norway da: fyord boshi, bazadan ~680 m uzoqda. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Evakuatsiya")
+	FVector2D EvacPosM = FVector2D(555.8f, -395.f);
+
+	/** Evakuatsiya nuqtasiga shu masofada vertolyot chaqiriladi, metr. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Evakuatsiya")
+	float EvacCallRadiusM = 40.f;
+
+	/** Vertolyot qo'ngach, bortga chiqish uchun shu masofaga yetish kerak, metr. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Evakuatsiya")
+	float EvacBoardRadiusM = 9.f;
+
+	FVector2D GetEvacPosM() const { return EvacPosM; }
+
+	/** Radar posti (darajada bo'lsa). U ishlab turganda vertolyot chaqirib bo'lmaydi. */
+	class ABurgutRadar* GetRadar() const { return Radar.Get(); }
+
+	/** Radar ishdan chiqarilganmi (radar bo'lmasa - true, shart yo'q). */
+	bool IsRadarDisabled() const;
+
+	/** Radarni o'chirish jarayoni: 0..1 (panelda E bosib turiladi). */
+	float GetRadarProgress() const { return RadarProgress; }
+
+	/** Radar panelida E necha soniya bosib turiladi. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|Missiya")
+	float RadarSabotageSeconds = 10.f;
+
+	/** Evakuatsiya nuqtasi dunyoda (yer sathida, agar topilgan bo'lsa). */
+	FVector GetEvacWorldLocation() const;
+
+	/** Qahramondan evakuatsiyagacha gorizontal masofa, metr. */
+	float GetEvacDistanceM(const FVector& WorldPos) const;
 
 	/** Darajada tayyor tog'-manzara (yer, osmon, o'rmon) bo'lsa: o'z yerimiz, tepaligimiz,
 	 *  daraxtlarimiz va osmon sozlamalarimiz o'chiriladi. O'yinchi bazaning janubidan boshlaydi. */
@@ -170,6 +204,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Burgut")
 	bool bSpawnGuards = true;
 
+	/** BurgutAI sinovi: yangi umumiy AI'dagi dushmanni (BP_Dushman_Soqchi) hovliga qo'yadi. */
+	UPROPERTY(EditAnywhere, Category = "Burgut|AI")
+	bool bSpawnBurgutAITest = true;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -190,6 +228,7 @@ private:
 	void UpdateCameras(float DeltaSeconds, ABurgutCharacter* Hero);
 	void UpdateRadioCheck(float DeltaSeconds, ABurgutCharacter* Hero);
 	void UpdateReinforcements(float DeltaSeconds, ABurgutCharacter* Hero);
+	void UpdateShiftChange(float DeltaSeconds);
 	void UpdateMissionFlow(float DeltaSeconds, ABurgutCharacter* Hero);
 	void UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero);
 	bool ReplaceCollision(UStaticMeshComponent* GreyComp, const UStaticMesh* Mesh) const;
@@ -197,6 +236,24 @@ private:
 
 	/** Mahalliy metr koordinatasini dunyo koordinatasiga (sm) aylantiradi. */
 	FVector ToWorld(const FVector& PosM) const;
+
+	/** Dunyo metrlaridagi nuqtaning yer sathi, bazaning mahalliy metrlarida (+UpM). Topilmasa Z = UpM. */
+	FVector GroundLocalM(float WorldXM, float WorldYM, float UpM) const;
+
+	// Evakuatsiya nuqtasi: signal mash'alasi va qo'nayotgan vertolyot projektori.
+	void BuildEvacMarker();
+	void UpdateEvacMarker(float DeltaSeconds);
+	UPROPERTY() TObjectPtr<class UPointLightComponent> EvacFlare;
+	UPROPERTY() TObjectPtr<USpotLightComponent> EvacHeliLight;
+	float EvacGroundZ = 0.f;
+	bool bEvacGroundFound = false;
+	float FlareTime = 0.f;
+
+	// Radar posti
+	TWeakObjectPtr<class ABurgutRadar> Radar;
+	float RadarProgress = 0.f;
+	float RadarNagTimer = 0.f;
+	bool IsHeroNearRadarPanel(const ABurgutCharacter* Hero) const;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CubeMesh;
@@ -306,6 +363,10 @@ private:
 	// Trevogada kazarmadan qo'shimcha kuch
 	bool bReinforcementsSent = false;
 	float AlarmTimer = -1.f;
+
+	// Smena almashinuvi: har ~2.5 daqiqada bitta patrul kazarmaga kirib 45 s dam oladi
+	float ShiftTimer = 150.f;
+	int32 ShiftCursor = 0;
 
 	bool bHasCodes = false;
 	bool bMissionComplete = false;

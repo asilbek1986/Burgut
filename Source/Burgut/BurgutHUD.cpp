@@ -7,6 +7,7 @@
 #include "BurgutGreybox.h"
 #include "BurgutGuard.h"
 #include "BurgutMissionState.h"
+#include "BurgutRadar.h"
 #include "Engine/Canvas.h"
 #include "EngineUtils.h"
 
@@ -188,6 +189,20 @@ void ABurgutHUD::DrawHUD()
 				DrawText(UpText, FLinearColor(0.6f, 0.85f, 1.f), CX - UW * 0.5f, CY + 145.f, nullptr, 1.1f);
 			}
 
+			// Radarni o'chirish chizig'i (panelda E bosib turilganda).
+			const float RadarProg = WipeBase->GetRadarProgress();
+			if (RadarProg > 0.f)
+			{
+				const float BarW = 320.f;
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), CX - BarW * 0.5f, CY + 130.f, BarW, 10.f);
+				DrawRect(FLinearColor(1.f, 0.55f, 0.15f, 0.95f), CX - BarW * 0.5f, CY + 130.f, BarW * RadarProg, 10.f);
+				const FString RText = BTF(TEXT("Radar o'chirilmoqda: %d%%"), FMath::FloorToInt(RadarProg * 100.f));
+				float RW = 0.f;
+				float RH = 0.f;
+				GetTextSize(RText, RW, RH, nullptr, 1.1f);
+				DrawText(RText, FLinearColor(1.f, 0.75f, 0.45f), CX - RW * 0.5f, CY + 145.f, nullptr, 1.1f);
+			}
+
 			// Vertolyot kelishiga qolgan vaqt.
 			const float EvacLeft = WipeBase->GetEvacTimeLeft();
 			if (EvacLeft > 0.f)
@@ -197,6 +212,51 @@ void ABurgutHUD::DrawHUD()
 				float EH = 0.f;
 				GetTextSize(EvacText, EW, EH, nullptr, 1.5f);
 				DrawText(EvacText, FLinearColor(0.5f, 0.85f, 1.f), CX - EW * 0.5f, 160.f, nullptr, 1.5f);
+			}
+
+			// Evakuatsiya nuqtasi belgisi: kodlar olingach ekranda (yoki ekran chetida) ko'rinadi.
+			if (WipeBase->HasCodes() && !WipeBase->IsMissionComplete() && !Hero->IsMapOpen() && !Hero->IsDroneActive()
+				&& !Hero->IsUsingBinoculars() && PlayerOwner && PlayerOwner->PlayerCameraManager)
+			{
+				// Radar hali ishlayotgan bo'lsa - avval radarga, keyin evakuatsiyaga.
+				const ABurgutRadar* WayRadar = WipeBase->IsRadarDisabled() ? nullptr : WipeBase->GetRadar();
+				const FVector Target = WayRadar ? WayRadar->GetPanelWorldLocation() + FVector(0.f, 0.f, 250.f)
+					: WipeBase->GetEvacWorldLocation() + FVector(0.f, 0.f, 250.f);
+				const FVector CamLoc = PlayerOwner->PlayerCameraManager->GetCameraLocation();
+				const FVector CamFwd = PlayerOwner->PlayerCameraManager->GetCameraRotation().Vector();
+				const bool bInFront = FVector::DotProduct(Target - CamLoc, CamFwd) > 0.f;
+				const FVector S = Project(Target, false);
+				const float Margin = 40.f;
+				FVector2D P(S.X, S.Y);
+				if (!bInFront || S.X < Margin || S.X > W - Margin || S.Y < Margin || S.Y > H - Margin)
+				{
+					// Ekrandan tashqarida: ekran chetiga, yo'nalish bo'yicha.
+					FVector2D Dir(S.X - CX, S.Y - CY);
+					if (!bInFront)
+					{
+						Dir = -Dir;
+					}
+					if (Dir.IsNearlyZero())
+					{
+						Dir = FVector2D(0.f, 1.f);
+					}
+					Dir.Normalize();
+					const float KX = (CX - Margin) / FMath::Max(FMath::Abs(Dir.X), 0.001f);
+					const float KY = (CY - Margin) / FMath::Max(FMath::Abs(Dir.Y), 0.001f);
+					P = FVector2D(CX, CY) + Dir * FMath::Min(KX, KY);
+				}
+				const FLinearColor Mark(1.f, 0.75f, 0.2f, 0.9f);
+				const float R = 9.f;
+				DrawLine(P.X, P.Y - R, P.X + R, P.Y, Mark, 2.f);
+				DrawLine(P.X + R, P.Y, P.X, P.Y + R, Mark, 2.f);
+				DrawLine(P.X, P.Y + R, P.X - R, P.Y, Mark, 2.f);
+				DrawLine(P.X - R, P.Y, P.X, P.Y - R, Mark, 2.f);
+				const int32 WayDistM = FMath::RoundToInt(FVector::Dist2D(Hero->GetActorLocation(), Target) / 100.f);
+				const FString MarkText = WayRadar ? BTF(TEXT("Radar: %d m"), WayDistM) : BTF(TEXT("Evakuatsiya: %d m"), WayDistM);
+				float MW = 0.f;
+				float MH = 0.f;
+				GetTextSize(MarkText, MW, MH, nullptr, 0.9f);
+				DrawText(MarkText, Mark, FMath::Clamp(P.X - MW * 0.5f, 6.f, W - MW - 6.f), FMath::Clamp(P.Y + R + 4.f, 6.f, H - MH - 6.f), nullptr, 0.9f);
 			}
 		}
 
@@ -356,17 +416,63 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 	// Maqsadlar.
 	const FLinearColor TargetColor(1.f, 0.85f, 0.2f);
 	const FLinearColor DoneColor(0.4f, 0.9f, 0.4f);
+	// 1. Kuzatuv kameralari: generator o'chirilsa yoki kamera navbatchisi zararsizlantirilsa o'chadi.
+	{
+		const FVector2D P = ToScreen(FVector2D(3.5f, 22.f));   // kamera xonasi
+		const bool bOff = !Base->AreCamerasActive();
+		const FLinearColor C = bOff ? DoneColor : TargetColor;
+		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);
+		DrawText(bOff ? BT(TEXT("1. Kameralar (o'chirildi)")) : BT(TEXT("1. Kameralar")), C, P.X + 9.f, P.Y - 22.f, nullptr, 1.0f);
+	}
 	{
 		const FVector2D P = ToScreen(ABurgutGreybox::GetTerminalPosM());
 		const FLinearColor C = Base->HasCodes() ? DoneColor : TargetColor;
 		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);
-		DrawText(Base->HasCodes() ? BT(TEXT("1. Kodlar (olindi)")) : BT(TEXT("1. Kodlar")), C, P.X + 9.f, P.Y - 22.f, nullptr, 1.0f);
+		DrawText(Base->HasCodes() ? BT(TEXT("2. Kodlar (olindi)")) : BT(TEXT("2. Kodlar")), C, P.X + 9.f, P.Y - 22.f, nullptr, 1.0f);
 	}
 	{
-		const FVector2D P = ToScreen(ABurgutGreybox::GetHelipadPosM());
+		// Evakuatsiya nuqtasi xaritadan tashqarida bo'lsa - xarita chetida, yo'nalishi va masofasi bilan.
+		FVector2D EvM = Base->GetEvacPosM();
+		const float Lim = HalfExtentM - 6.f;
+		const float Far = FMath::Max(FMath::Abs(EvM.X), FMath::Abs(EvM.Y));
+		const bool bOut = Far > Lim;
+		if (bOut)
+		{
+			EvM *= Lim / Far;
+		}
+		const FVector2D P = ToScreen(EvM);
 		const FLinearColor C = Base->IsMissionComplete() ? DoneColor : TargetColor;
 		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);
-		DrawText(BT(TEXT("2. Evakuatsiya")), C, P.X + 9.f, P.Y - 22.f, nullptr, 1.0f);
+		if (bOut)
+		{
+			const FVector2D Center = ToScreen(FVector2D::ZeroVector);
+			const FVector2D Dir = (P - Center).GetSafeNormal();
+			DrawLine(P.X - Dir.X * 26.f, P.Y - Dir.Y * 26.f, P.X - Dir.X * 8.f, P.Y - Dir.Y * 8.f, C, 2.f);
+		}
+		const FString EvText = bOut ? BTF(TEXT("4. Evakuatsiya (%d m)"), FMath::RoundToInt(Base->GetEvacDistanceM(Hero->GetActorLocation()))) : BT(TEXT("4. Evakuatsiya"));
+		float EW = 0.f;
+		float EH = 0.f;
+		GetTextSize(EvText, EW, EH, nullptr, 1.0f);
+		const float TX = P.X + 9.f + EW > Left + Size ? P.X - EW - 9.f : P.X + 9.f;
+		const float TY = P.Y - 22.f < Top ? P.Y + 8.f : P.Y - 22.f;
+		DrawText(EvText, C, TX, TY, nullptr, 1.0f);
+	}
+
+	// Radar posti.
+	if (const ABurgutRadar* MapRadar = Base->GetRadar())
+	{
+		const FVector RL = Base->ToLocalMeters(MapRadar->GetActorLocation());
+		FVector2D RM(RL.X, RL.Y);
+		const float RLim = HalfExtentM - 6.f;
+		const float RFar = FMath::Max(FMath::Abs(RM.X), FMath::Abs(RM.Y));
+		if (RFar > RLim)
+		{
+			RM *= RLim / RFar;
+		}
+		const FVector2D P = ToScreen(RM);
+		const FLinearColor C = Base->IsRadarDisabled() ? DoneColor : TargetColor;
+		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);
+		DrawText(Base->IsRadarDisabled() ? BT(TEXT("3. Radar (o'chirildi)")) : BT(TEXT("3. Radar")), C, P.X + 9.f, P.Y - 22.f, nullptr, 1.0f);
 	}
 
 	// Dron belgilagan soqchilar (faqat belgi amal qilayotganlar).
@@ -390,6 +496,19 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 	DrawLine(PlayerPx.X, PlayerPx.Y, Tip.X, Tip.Y, PlayerColor, 3.f);
 	DrawRect(PlayerColor, PlayerPx.X - 4.f, PlayerPx.Y - 4.f, 8.f, 8.f);
 	DrawText(BT(TEXT("Siz")), PlayerColor, PlayerPx.X + 8.f, PlayerPx.Y + 4.f, nullptr, 0.9f);
+
+	// Vazifalar ro'yxati (xaritaning o'ng tomonida).
+	{
+		const bool bDone[4] = { !Base->AreCamerasActive(), Base->HasCodes(), Base->IsRadarDisabled(), Base->IsMissionComplete() };
+		const TCHAR* Names[4] = { TEXT("1. Kameralarni o'chirish"), TEXT("2. Kodlarni olish"), TEXT("3. Radarni ishdan chiqarish"), TEXT("4. Evakuatsiya nuqtasiga yetish") };
+		const float LX = Left + Size + 16.f;
+		DrawText(BT(TEXT("VAZIFALAR")), FLinearColor::White, LX, Top + 4.f, nullptr, 1.1f);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const FLinearColor C = bDone[i] ? DoneColor : TargetColor;
+			DrawText(FString(bDone[i] ? TEXT("[x] ") : TEXT("[ ] ")) + BT(Names[i]), C, LX, Top + 34.f + i * 24.f, nullptr, 1.0f);
+		}
+	}
 
 	// Sarlavha, shimol va masshtab.
 	DrawText(BT(TEXT("1-MISSIYA: NORVEGIYA RADAR BAZASI")), FLinearColor::White, Left, Top - 34.f, nullptr, 1.3f);
@@ -468,9 +587,10 @@ bool ABurgutHUD::DrawMissionScreens(ABurgutCharacter* Hero)
 			BT(TEXT("Ularning serverida o'g'irlangan sun'iy yo'ldosh kodlari bor.")),
 			TEXT(""),
 			BT(TEXT("VAZIFA:")),
-			BT(TEXT("1. Bazaga sezdirmay kir.")),
+			BT(TEXT("1. Bazaga sezdirmay kirib, kuzatuv kameralarini o'chir (generator yoki kamera navbatchisi).")),
 			BT(TEXT("2. Bosh binodagi server xonasidan kodlarni nusxala.")),
-			BT(TEXT("3. Shimoldagi vertolyot maydonchasiga chiq.")),
+			BT(TEXT("3. Radar postini ishdan chiqar - aks holda vertolyotimizni urib tushirishadi.")),
+			BT(TEXT("4. Fyord bo'yidagi evakuatsiya nuqtasiga yet (bazadan ~680 m, xaritada - M).")),
 			TEXT(""),
 			BT(TEXT("Ogohlantirish: trevoga ko'tarilsa, ular kodlarni 90 soniyada o'chiradi.")),
 			BT(TEXT("Tun va qor bo'roni - qorong'ilik sening do'sting. Kameralar generatordan quvvat oladi.")),

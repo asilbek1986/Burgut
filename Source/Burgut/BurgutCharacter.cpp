@@ -1,4 +1,6 @@
 #include "BurgutCharacter.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "BurgutText.h"
 
 #include "AmmoComponent.h"
@@ -1268,6 +1270,14 @@ void ABurgutCharacter::ShowBriefing()
 {
 	if (UBurgutMissionState* Mission = UBurgutMissionState::Get(this))
 	{
+		// O'z-o'zini tekshirish rejimida (-BurgutShot) menyu va brifingsiz to'g'ridan-to'g'ri o'yin.
+		if (FParse::Param(FCommandLine::Get(), TEXT("BurgutShot")))
+		{
+			Mission->bMainMenuShown = true;
+			Mission->bBriefingShown = true;
+			Mission->Phase = EBurgutMissionPhase::Playing;
+			return;
+		}
 		Mission->Phase = EBurgutMissionPhase::Briefing;
 		PauseGame();
 		if (!Mission->bMainMenuShown)

@@ -3,9 +3,11 @@
 
 #include "BurgutCharacter.h"
 #include "BurgutGuard.h"
+#include "BurgutEnemyBase.h"
 #include "BurgutMissionState.h"
 #include "BurgutSound.h"
 #include "BurgutSnow.h"
+#include "BurgutRadar.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -25,6 +27,10 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/App.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/HUD.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
 #include "EngineUtils.h"
@@ -405,7 +411,7 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 	AddCamera(TEXT("Cam_NorthGate"), FVector(PerimeterNorthM - 0.5f, -(NorthGateWidthM * 0.5f + 0.5f), 4.f), 180.f, -20.f);   // shimoliy darvoza, ichkariga qaragan
 
 	// --- 5. Vertolyot maydonchasi (shimolda, to'siq tashqarisida, shimoliy darvoza ro'parasida) ---
-	AddBox(TEXT("Helipad"), FVector(GetHelipadPosM().X, GetHelipadPosM().Y, 0.07f), FVector(12.f, 12.f, 0.1f), 0.f, TEXT("Vertolyot"));
+	AddBox(TEXT("Helipad"), FVector(GetHelipadPosM().X, GetHelipadPosM().Y, 0.07f), FVector(12.f, 12.f, 0.1f), 0.f, TEXT("Dushman vertolyoti"));
 	AddBox(TEXT("Helipad_H_Left"), FVector(GetHelipadPosM().X, GetHelipadPosM().Y - 1.5f, 0.13f), FVector(4.f, 0.4f, 0.02f));
 	AddBox(TEXT("Helipad_H_Right"), FVector(GetHelipadPosM().X, GetHelipadPosM().Y + 1.5f, 0.13f), FVector(4.f, 0.4f, 0.02f));
 	AddBox(TEXT("Helipad_H_Mid"), FVector(GetHelipadPosM().X, GetHelipadPosM().Y, 0.13f), FVector(0.4f, 3.f, 0.02f));
@@ -432,6 +438,105 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 				Comp->SetHiddenInGame(true);
 			}
 		}
+	}
+
+	// Evakuatsiya nuqtasi belgilari (perimetr filtridan keyin - yashirilib qolmasin).
+	BuildEvacMarker();
+}
+
+// ---------------- Evakuatsiya nuqtasi ----------------
+
+FVector ABurgutGreybox::GroundLocalM(float WorldXM, float WorldYM, float UpM) const
+{
+	const UWorld* World = GetWorld();
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BurgutGroundTrace), false, this);
+	const FVector Start(WorldXM * 100.f, WorldYM * 100.f, 80000.f);
+	const FVector End(WorldXM * 100.f, WorldYM * 100.f, -20000.f);
+	FVector Local = ToLocalMeters(FVector(WorldXM * 100.f, WorldYM * 100.f, GetActorLocation().Z));
+	Local.Z = UpM;
+	if (World && World->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic, Params))
+	{
+		Local.Z = ToLocalMeters(Hit.ImpactPoint).Z + UpM;
+	}
+	return Local;
+}
+
+FVector ABurgutGreybox::GetEvacWorldLocation() const
+{
+	FVector World = ToWorld(FVector(EvacPosM.X, EvacPosM.Y, 0.f));
+	if (bEvacGroundFound)
+	{
+		World.Z = EvacGroundZ;
+	}
+	return World;
+}
+
+float ABurgutGreybox::GetEvacDistanceM(const FVector& WorldPos) const
+{
+	const FVector Evac = GetEvacWorldLocation();
+	return FVector2D::Distance(FVector2D(WorldPos.X, WorldPos.Y), FVector2D(Evac.X, Evac.Y)) / 100.f;
+}
+
+void ABurgutGreybox::BuildEvacMarker()
+{
+	// Qizil signal mash'alasi: kodlar olingach yonadi va milt-milt qiladi.
+	EvacFlare = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), TEXT("Evac_Flare")));
+	EvacFlare->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+	EvacFlare->SetupAttachment(RootComponent);
+	EvacFlare->SetRelativeLocation(FVector(EvacPosM.X, EvacPosM.Y, 0.6f) * 100.f);
+	EvacFlare->SetIntensityUnits(ELightUnits::Candelas);
+	EvacFlare->SetIntensity(0.f);
+	EvacFlare->SetAttenuationRadius(2500.f);
+	EvacFlare->SetLightColor(FLinearColor(1.f, 0.12f, 0.05f));
+	EvacFlare->SetCastShadows(false);
+	EvacFlare->SetVisibility(false);
+	EvacFlare->RegisterComponent();
+
+	// Qo'nayotgan vertolyotning pastga qaragan projektori.
+	EvacHeliLight = NewObject<USpotLightComponent>(this, MakeUniqueObjectName(this, USpotLightComponent::StaticClass(), TEXT("Evac_HeliLight")));
+	EvacHeliLight->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+	EvacHeliLight->SetupAttachment(RootComponent);
+	EvacHeliLight->SetRelativeLocation(FVector(EvacPosM.X, EvacPosM.Y, 30.f) * 100.f);
+	EvacHeliLight->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+	EvacHeliLight->SetIntensityUnits(ELightUnits::Candelas);
+	EvacHeliLight->SetIntensity(20000.f);
+	EvacHeliLight->SetAttenuationRadius(6000.f);
+	EvacHeliLight->SetInnerConeAngle(10.f);
+	EvacHeliLight->SetOuterConeAngle(18.f);
+	EvacHeliLight->SetVolumetricScatteringIntensity(4.f);
+	EvacHeliLight->SetLightColor(FLinearColor(0.85f, 0.92f, 1.f));
+	EvacHeliLight->SetVisibility(false);
+	EvacHeliLight->RegisterComponent();
+}
+
+void ABurgutGreybox::UpdateEvacMarker(float DeltaSeconds)
+{
+	if (!EvacFlare || !EvacHeliLight)
+	{
+		return;
+	}
+	const bool bFlare = bHasCodes && !bMissionComplete;
+	EvacFlare->SetVisibility(bFlare);
+	if (bFlare)
+	{
+		// Mash'ala: notekis milt-milt.
+		FlareTime += DeltaSeconds;
+		const float Flicker = 0.75f + 0.15f * FMath::Sin(FlareTime * 23.f) + 0.10f * FMath::Sin(FlareTime * 61.f + 1.3f);
+		EvacFlare->SetIntensity(1500.f * Flicker);
+	}
+
+	// Vertolyot kelayotganda projektor tepada aylanib yaqinlashadi, qo'ngach - maydonchani yoritadi.
+	const bool bHeli = bEvacCalled && !bMissionComplete && EvacTimer < 15.f;
+	EvacHeliLight->SetVisibility(bHeli);
+	if (bHeli)
+	{
+		const float Arrive = FMath::Clamp(EvacTimer / 15.f, 0.f, 1.f);   // 1 = uzoqda, 0 = qo'ndi
+		const float Angle = FlareTime * 0.6f;
+		const FVector Offset(FMath::Cos(Angle) * 60.f * Arrive, FMath::Sin(Angle) * 60.f * Arrive, 12.f + 40.f * Arrive);
+		FVector Base = ToLocalMeters(GetEvacWorldLocation());
+		EvacHeliLight->SetRelativeLocation((Base + Offset) * 100.f);
+		EvacHeliLight->SetRelativeRotation((-Offset).Rotation());
 	}
 }
 
@@ -461,6 +566,25 @@ void ABurgutGreybox::BeginPlay()
 
 	ApplyEnvironment();
 	StartSelfShots();
+
+	// Evakuatsiya nuqtasining yer sathini topamiz (tog'-manzarada yer notekis).
+	{
+		const FVector EvacXY = ToWorld(FVector(EvacPosM.X, EvacPosM.Y, 0.f));
+		const FVector GroundM = GroundLocalM(EvacXY.X / 100.f, EvacXY.Y / 100.f, 0.f);
+		EvacGroundZ = ToWorld(GroundM).Z;
+		bEvacGroundFound = true;
+		if (EvacFlare)
+		{
+			EvacFlare->SetRelativeLocation((GroundM + FVector(0.f, 0.f, 0.6f)) * 100.f);
+		}
+	}
+
+	// Radar posti (bo'lsa): uni o'chirmaguncha vertolyot chaqirib bo'lmaydi.
+	for (TActorIterator<ABurgutRadar> It(GetWorld()); It; ++It)
+	{
+		Radar = *It;
+		break;
+	}
 
 	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutShot")))
 	{
@@ -507,7 +631,8 @@ void ABurgutGreybox::BeginPlay()
 		SpawnGuard({ FVector(-PS + 5.f, -8.f, 1.f), FVector(-PS + 5.f, 8.f, 1.f) });
 
 		// 2. Ichki perimetr bo'ylab aylanadi (C quvur va A teshik yonidan o'tadi).
-		SpawnGuard({ FVector(-PS + 8.f, -(PW - 6.f), 1.f), FVector(PN - 9.f, -(PW - 6.f), 1.f), FVector(PN - 3.f, -(PW - 10.f), 1.f), FVector(PN - 3.f, PW - 10.f, 1.f), FVector(PN - 9.f, PW - 6.f, 1.f), FVector(-PS + 8.f, PW - 6.f, 1.f) });
+		const TArray<FVector> PerimeterRoute = { FVector(-PS + 8.f, -(PW - 6.f), 1.f), FVector(PN - 9.f, -(PW - 6.f), 1.f), FVector(PN - 3.f, -(PW - 10.f), 1.f), FVector(PN - 3.f, PW - 10.f, 1.f), FVector(PN - 9.f, PW - 6.f, 1.f), FVector(-PS + 8.f, PW - 6.f, 1.f) };
+		ABurgutGuard* PerimeterLeader = SpawnGuard(PerimeterRoute);
 
 		// 3. Bosh bino atrofida.
 		SpawnGuard({ FVector(16.f, -15.f, 1.f), FVector(16.f, 15.f, 1.f), FVector(35.f, 15.f, 1.f), FVector(35.f, -15.f, 1.f) });
@@ -525,7 +650,70 @@ void ABurgutGreybox::BeginPlay()
 		// 8. Kamera navbatchisi (kamera xonasida, eshikka qarab o'tiradi). U o'lsa, kameralar hech kimga ko'rinmaydi.
 		CameraOperator = SpawnPostGuard(FVector(3.5f, 22.f, 1.f), 180.f, 30.f, 15.f, 6.f);
 
+		// 9-10. Evakuatsiya yo'lidagi patrullar (faqat tog'-manzarada; nuqtalar dunyo metrlarida,
+		// yo'laklari ABurgutForest::ClearLanesM da daraxtsiz qoldirilgan).
+		if (bUseLevelEnvironment)
+		{
+			// 9. O'rmon ichidagi ochiq joyda, bazadan 300 m shimolda.
+			SpawnGuard({ GroundLocalM(-30.f, 250.f, 1.f), GroundLocalM(90.f, 360.f, 1.f) });
+			// 10. Fyord qirg'og'ida, evakuatsiya nuqtasidan ~110 m narida.
+			SpawnGuard({ GroundLocalM(190.f, 460.f, 1.f), GroundLocalM(250.f, 430.f, 1.f) });
+		}
+
+		// 11. Radar posti qo'riqchisi: boshqaruv paneli yonida, baza tomonga qarab turadi.
+		if (ABurgutRadar* R = Radar.Get())
+		{
+			const FVector Post = R->GetGuardPostWorldLocation();
+			const float WorldYaw = 180.f;   // -X: baza tomon
+			SpawnPostGuard(GroundLocalM(Post.X / 100.f, Post.Y / 100.f, 1.f), WorldYaw - GetActorRotation().Yaw, 70.f, 30.f, 10.f);
+		}
+
+		// 12. Perimetr patrulining sherigi (juft patrul): 2-soqchining ortidan yuradi.
+		// Bittasini jim yo'q qilsangiz, ikkinchisi ~6 soniyada sezib, qidira boshlaydi.
+		if (PerimeterLeader)
+		{
+			if (ABurgutGuard* PerimeterFollower = SpawnGuard(PerimeterRoute))
+			{
+				PerimeterFollower->SetActorLocation(PerimeterLeader->GetActorLocation() - PerimeterLeader->GetActorForwardVector() * 260.f);
+				PerimeterFollower->SetPartner(PerimeterLeader, true);
+				PerimeterLeader->SetPartner(PerimeterFollower, false);
+			}
+		}
+
+		// 13. Radar atrofini aylanuvchi patrul: postdagi qo'riqchi bilan birga radarni qo'riqlaydi.
+		if (ABurgutRadar* R = Radar.Get())
+		{
+			TArray<FVector> RadarRouteM;
+			for (const FVector& P : R->GetPatrolRouteWorld())
+			{
+				RadarRouteM.Add(GroundLocalM(P.X / 100.f, P.Y / 100.f, 1.f));
+			}
+			SpawnGuard(RadarRouteM);
+		}
+
 		bSpawningInitialGuards = false;
+
+		// BurgutAI sinovi: umumiy AI'dan meros olgan yangi dushman hovlida 5-soqchi yo'lagida, teskari tomondan patrul qiladi.
+		// (SpawnedGuards ga qo'shilmaydi: saqlash tizimi faqat eski soqchilarni sanaydi.)
+		if (bSpawnBurgutAITest)
+		{
+			if (UClass* EnemyClass = LoadClass<ABurgutEnemyBase>(nullptr, TEXT("/BurgutAI/Agents/Dushmanlar/BP_Dushman_Soqchi.BP_Dushman_Soqchi_C")))
+			{
+				const TArray<FVector> RouteM = { FVector(10.f, 31.f, 1.f), FVector(10.f, -31.f, 1.f), FVector(-8.f, -31.f, 1.f), FVector(-8.f, 31.f, 1.f) };
+				TArray<FVector> Route;
+				for (const FVector& PM : RouteM)
+				{
+					Route.Add(ToWorld(PM));
+				}
+				FActorSpawnParameters AIParams;
+				AIParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+				const FVector Facing = (Route[1] - Route[0]).GetSafeNormal2D();
+				if (ABurgutEnemyBase* Enemy = GetWorld()->SpawnActor<ABurgutEnemyBase>(EnemyClass, Route[0], Facing.Rotation(), AIParams))
+				{
+					Enemy->SetPatrolPoints(Route);
+				}
+			}
+		}
 	}
 
 	// Saqlangan joydan davom etilsa - baza holatini tiklaymiz.
@@ -603,6 +791,8 @@ void ABurgutGreybox::Tick(float DeltaSeconds)
 		}
 	}
 
+	UpdateEvacMarker(DeltaSeconds);
+
 	ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (!Hero || Hero->IsDead())
 	{
@@ -615,6 +805,7 @@ void ABurgutGreybox::Tick(float DeltaSeconds)
 	UpdateCameras(DeltaSeconds, Hero);
 	UpdateRadioCheck(DeltaSeconds, Hero);
 	UpdateReinforcements(DeltaSeconds, Hero);
+	UpdateShiftChange(DeltaSeconds);
 	UpdateMissionFlow(DeltaSeconds, Hero);
 
 	UpdateObjectives(DeltaSeconds, Hero);
@@ -640,6 +831,34 @@ void ABurgutGreybox::UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero
 	const FVector LocalM = ToLocalMeters(Hero->GetActorLocation());
 	const FVector2D Pos2D(LocalM.X, LocalM.Y);
 
+	// --- Radar posti: boshqaruv panelida E bosib turiladi (istalgan paytda qilish mumkin) ---
+	RadarNagTimer = FMath::Max(0.f, RadarNagTimer - DeltaSeconds);
+	if (ABurgutRadar* R = Radar.Get())
+	{
+		if (!R->IsDisabled())
+		{
+			const bool bNearPanel = IsHeroNearRadarPanel(Hero);
+			if (RadarProgress > 0.f && (!bNearPanel || bFired))
+			{
+				RadarProgress = 0.f;
+				Hero->ShowStatus(bFired ? BT(TEXT("O'q ovozi - radarni o'chirish uzildi")) : BT(TEXT("Paneldan uzoqlashdingiz - radarni o'chirish uzildi")), 3.f);
+			}
+			const APlayerController* RadarPC = Cast<APlayerController>(Hero->GetController());
+			if (bNearPanel && RadarPC && RadarPC->IsInputKeyDown(EKeys::E))
+			{
+				RadarProgress += DeltaSeconds / FMath::Max(1.f, RadarSabotageSeconds);
+				if (RadarProgress >= 1.f)
+				{
+					RadarProgress = 0.f;
+					R->SetDisabled(true);
+					Hero->ShowStatus(bHasCodes ? BT(TEXT("Radar o'chirildi! Endi evakuatsiya nuqtasiga boring"))
+						: BT(TEXT("Radar o'chirildi! Endi server xonasidan kodlarni oling")), 5.f);
+				}
+				return;
+			}
+		}
+	}
+
 	// --- 1. Kodlarni yuklash: terminal yonida E bosib turiladi ---
 	if (!bHasCodes)
 	{
@@ -659,20 +878,30 @@ void ABurgutGreybox::UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero
 			{
 				UploadProgress = 1.f;
 				bHasCodes = true;
-				Hero->ShowStatus(BT(TEXT("Kodlar nusxalandi! Shimoliy darvozadan chiqing - vertolyot chaqiriladi")), 6.f);
+				Hero->ShowStatus(IsRadarDisabled() ? BT(TEXT("Kodlar nusxalandi! Shimoliy darvozadan chiqib, fyord bo'yidagi evakuatsiya nuqtasiga boring"))
+					: BT(TEXT("Kodlar nusxalandi! Endi radar postini ishdan chiqaring, keyin evakuatsiya nuqtasiga boring")), 7.f);
 			}
 		}
 		return;
 	}
 
-	// --- 2. Evakuatsiya: shimoliy devordan tashqariga chiqqach vertolyot chaqiriladi ---
+	// --- 2. Evakuatsiya: fyord bo'yidagi nuqtaga yetganda vertolyot chaqiriladi ---
+	const float EvacDistM = GetEvacDistanceM(Hero->GetActorLocation());
 	if (!bEvacCalled)
 	{
-		if (LocalM.X > PerimeterNorthM + 0.5f)
+		if (EvacDistM < EvacCallRadiusM && !IsRadarDisabled())
+		{
+			if (RadarNagTimer <= 0.f)
+			{
+				RadarNagTimer = 8.f;
+				Hero->ShowStatus(BT(TEXT("Radar ishlayapti - vertolyotni urib tushirishadi! Avval radar postini ishdan chiqaring")), 5.f);
+			}
+		}
+		else if (EvacDistM < EvacCallRadiusM)
 		{
 			bEvacCalled = true;
 			EvacTimer = EvacSeconds;
-			Hero->ShowStatus(BTF(TEXT("Vertolyot chaqirildi - %d soniyada keladi. Yashirinib turing!"), FMath::RoundToInt(EvacSeconds)), 5.f);
+			Hero->ShowStatus(BTF(TEXT("Evakuatsiya nuqtasi. Vertolyot chaqirildi - %d soniyada keladi. Yashirinib turing!"), FMath::RoundToInt(EvacSeconds)), 6.f);
 		}
 		return;
 	}
@@ -683,13 +912,13 @@ void ABurgutGreybox::UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero
 		if (EvacTimer <= 0.f)
 		{
 			EvacTimer = 0.f;
-			Hero->ShowStatus(BT(TEXT("Vertolyot qo'ndi - maydonchaga boring!")), 4.f);
+			Hero->ShowStatus(BT(TEXT("Vertolyot qo'ndi - bortga chiqing!")), 4.f);
 		}
 		return;
 	}
 
-	// --- 3. Vertolyot qo'ngan: maydonchaga yetish ---
-	if (FVector2D::Distance(Pos2D, GetHelipadPosM()) < 7.f)
+	// --- 3. Vertolyot qo'ngan: bortga chiqish ---
+	if (EvacDistM < EvacBoardRadiusM)
 	{
 		bMissionComplete = true;
 		if (Mission)
@@ -854,11 +1083,72 @@ void ABurgutGreybox::StartSelfShots()
 		return;
 	}
 
+	// -BurgutAirTour: o'yinchi o'rniga havodagi kameralardan suratlar (Saved/BurgutTour_N.png), keyin chiqish.
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutAirTour")))
+	{
+		struct FTourView { FVector Loc; FRotator Rot; };
+		static const FTourView Views[] = {
+			{ FVector(-10500.f, -36000.f, 14500.f), FRotator(-27.f, 90.f, 0.f) },   // 1. baza havodan (janubdan)
+			{ FVector(-40000.f, -75000.f, 42000.f), FRotator(-30.f, 62.f, 0.f) },   // 2. butun vodiy
+			{ FVector(-3000.f, -4500.f, 3000.f), FRotator(4.f, 36.f, 0.f) },        // 3. radar posti, baza tomondan
+			{ FVector(-21000.f, -11000.f, 6200.f), FRotator(-22.f, 45.f, 0.f) },    // 4. baza janubi-g'arbiy burchakdan
+			{ FVector(7000.f, -8000.f, 7500.f), FRotator(-25.f, 118.f, 0.f) },      // 5. radar posti havodan
+			{ FVector(-10500.f, -13500.f, 2950.f), FRotator(-2.f, 90.f, 0.f) },     // 6. darvoza oldidan
+		};
+		const int32 NumViews = UE_ARRAY_COUNT(Views);
+		for (int32 i = 0; i < NumViews; ++i)
+		{
+			FTimerHandle ViewHandle;
+			GetWorldTimerManager().SetTimer(ViewHandle, [this, i]()
+			{
+				APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+				if (!PC)
+				{
+					return;
+				}
+				FActorSpawnParameters P;
+				P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), Views[i].Loc, Views[i].Rot, P);
+				if (Cam)
+				{
+					Cam->GetCameraComponent()->SetFieldOfView(80.f);
+					PC->SetViewTarget(Cam);
+				}
+				if (AHUD* HUD = PC->GetHUD())
+				{
+					HUD->bShowHUD = false;
+				}
+			}, 20.f + i * 8.f, false);
+			FTimerHandle ShotHandle;
+			GetWorldTimerManager().SetTimer(ShotHandle, [i]()
+			{
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("BurgutTour_%d.png"), i + 1), false, false);
+			}, 20.f + i * 8.f + 6.f, false);
+		}
+		FTimerHandle QuitTour;
+		GetWorldTimerManager().SetTimer(QuitTour, []() { FPlatformMisc::RequestExit(false); }, 20.f + NumViews * 8.f + 3.f, false);
+		return;
+	}
+
+	// -BurgutShotCodes: kodlar allaqachon olingan holat (evakuatsiya belgisi va mash'alani tekshirish uchun).
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutShotCodes")))
+	{
+		bHasCodes = true;
+	}
+
 	FTimerHandle Handle;
 	GetWorldTimerManager().SetTimer(Handle, [this]()
 	{
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("BurgutShot_1_Tepalik.png"), false, false);
 	}, 25.f, false);
+
+	// Kadr tezligi (FPS) jurnalga: daraxtlar videokartani qanchalik yuklayotganini ko'rish uchun.
+	FTimerHandle FpsHandle;
+	GetWorldTimerManager().SetTimer(FpsHandle, []()
+	{
+		const double Dt = FApp::GetDeltaTime();
+		UE_LOG(LogTemp, Display, TEXT("BURGUT_FPS %.1f (%.1f ms)"), Dt > 0.0 ? 1.0 / Dt : 0.0, Dt * 1000.0);
+	}, 1.f, true, 15.f);
 
 	FTimerHandle MoveHandle;
 	GetWorldTimerManager().SetTimer(MoveHandle, [this]()
@@ -883,7 +1173,14 @@ void ABurgutGreybox::StartSelfShots()
 					ShotYaw = FCString::Atof(*Parts[3]);
 				}
 			}
-			Hero->SetActorLocation(ToWorld(ShotPos), false, nullptr, ETeleportType::TeleportPhysics);
+			FVector ShotWorld = ToWorld(ShotPos);
+			if (bUseLevelEnvironment)
+			{
+				// Tog'-manzarada Z = yerdan balandlik.
+				const FVector GroundM = GroundLocalM(ShotWorld.X / 100.f, ShotWorld.Y / 100.f, ShotPos.Z + 1.f);
+				ShotWorld = ToWorld(GroundM);
+			}
+			Hero->SetActorLocation(ShotWorld, false, nullptr, ETeleportType::TeleportPhysics);
 			UE_LOG(LogTemp, Display, TEXT("BURGUT_SHOTPOS %s local=%s world=%s"), *GetName(), *ShotPos.ToString(), *Hero->GetActorLocation().ToString());
 			if (AController* Controller = Hero->GetController())
 			{
@@ -975,6 +1272,15 @@ bool ABurgutGreybox::IsPointLit(const FVector& WorldPos, const AActor* IgnoreAct
 		}
 	}
 
+	// Radar eshigi chirog'i (radarning o'z quvvati, generatorga bog'liq emas).
+	if (const ABurgutRadar* R = Radar.Get())
+	{
+		if (R->IsPointLit(WorldPos, IgnoreActor))
+		{
+			return true;
+		}
+	}
+
 	// Soqchilarning qo'l fonarlari (batareyada, generatorga bog'liq emas).
 	for (TActorIterator<ABurgutGuard> It(World); It; ++It)
 	{
@@ -997,8 +1303,30 @@ bool ABurgutGreybox::IsHeroNear(const ABurgutCharacter* Hero, const FVector2D& P
 	return FVector2D::Distance(FVector2D(LocalM.X, LocalM.Y), PosM) < RadiusM;
 }
 
+bool ABurgutGreybox::IsRadarDisabled() const
+{
+	const ABurgutRadar* R = Radar.Get();
+	return !R || R->IsDisabled();
+}
+
+bool ABurgutGreybox::IsHeroNearRadarPanel(const ABurgutCharacter* Hero) const
+{
+	const ABurgutRadar* R = Radar.Get();
+	if (!R || !Hero)
+	{
+		return false;
+	}
+	const FVector Panel = R->GetPanelWorldLocation();
+	const FVector HeroLoc = Hero->GetActorLocation();
+	return FVector::Dist2D(HeroLoc, Panel) < 200.f && FMath::Abs(HeroLoc.Z - Panel.Z) < 250.f;
+}
+
 FString ABurgutGreybox::GetInteractPrompt(const ABurgutCharacter* Hero) const
 {
+	if (!IsRadarDisabled() && IsHeroNearRadarPanel(Hero))
+	{
+		return RadarProgress > 0.f ? BT(TEXT("[E] bosib turing - radar o'chirilmoqda")) : BT(TEXT("[E] bosib turing - radarni ishdan chiqarish"));
+	}
 	if (!bHasCodes && IsHeroNear(Hero, GetTerminalPosM(), 2.f))
 	{
 		return UploadProgress > 0.f ? BT(TEXT("[E] bosib turing - kodlar yuklanmoqda")) : BT(TEXT("[E] bosib turing - kodlarni yuklash"));
@@ -1012,6 +1340,11 @@ FString ABurgutGreybox::GetInteractPrompt(const ABurgutCharacter* Hero) const
 
 bool ABurgutGreybox::TryInteract(ABurgutCharacter* Hero)
 {
+	// Radar paneli ham Tick'da (E bosib turiladi).
+	if (!IsRadarDisabled() && IsHeroNearRadarPanel(Hero))
+	{
+		return true;
+	}
 	// Terminal: yuklash Tick'da, E bosib turilganda boradi. Bu yerda faqat tugmani "egallaymiz".
 	if (!bHasCodes && IsHeroNear(Hero, GetTerminalPosM(), 2.f))
 	{
@@ -1251,6 +1584,56 @@ void ABurgutGreybox::UpdateReinforcements(float DeltaSeconds, ABurgutCharacter* 
 	Hero->ShowStatus(BT(TEXT("Kazarmadan qo'shimcha kuch chiqdi!")), 3.f);
 }
 
+void ABurgutGreybox::UpdateShiftChange(float DeltaSeconds)
+{
+	// Trevoga paytida smena bo'lmaydi, kazarmadagilar darhol chiqadi (BecomeAlert).
+	if (bWasAlarm || bReinforcementsSent)
+	{
+		return;
+	}
+
+	ShiftTimer -= DeltaSeconds;
+	if (ShiftTimer > 0.f)
+	{
+		return;
+	}
+
+	// Bir vaqtda faqat bitta soqchi dam oladi.
+	for (const TWeakObjectPtr<ABurgutGuard>& Weak : SpawnedGuards)
+	{
+		if (const ABurgutGuard* G = Weak.Get())
+		{
+			if (G->IsOnBreak())
+			{
+				ShiftTimer = 10.f;
+				return;
+			}
+		}
+	}
+
+	// Kazarma eshigi (janubiy devor, y = -21.8..-19.8): eshik oldi va ichkaridagi dam olish joyi.
+	const FVector DoorM(-3.5f, -20.8f, 1.f);
+	const FVector RestM(1.5f, -20.8f, 1.f);
+	const FVector DoorWorld = ToWorld(DoorM);
+
+	// Navbatdagi mos soqchi: tirik, patrulda, qo'zg'almas emas, juft patrulda emas, kazarmadan 60 m ichida.
+	const int32 Num = SpawnedGuards.Num();
+	for (int32 Step = 0; Step < Num; ++Step)
+	{
+		const int32 Index = (ShiftCursor + Step) % Num;
+		ABurgutGuard* G = SpawnedGuards[Index].Get();
+		if (G && G->GetGuardState() == EBurgutGuardState::Patrol && !G->IsStationary() && !G->HasPartner()
+			&& FVector::Dist2D(G->GetActorLocation(), DoorWorld) < 6000.f)
+		{
+			G->GoOnBreak(DoorWorld, ToWorld(RestM), 45.f);
+			ShiftCursor = Index + 1;
+			ShiftTimer = 150.f;
+			return;
+		}
+	}
+	ShiftTimer = 30.f;   // hozir hech kim mos emas - keyinroq qayta urinamiz
+}
+
 // ---------------- Missiya oqimi va saqlash ----------------
 
 void ABurgutGreybox::UpdateMissionFlow(float DeltaSeconds, ABurgutCharacter* Hero)
@@ -1335,6 +1718,7 @@ void ABurgutGreybox::CaptureCheckpoint(FBurgutCheckpoint& OutCheckpoint) const
 	OutCheckpoint.WipeTimer = WipeTimer;
 	OutCheckpoint.RadioTimer = RadioTimer;
 	OutCheckpoint.bEvacCalled = bEvacCalled;
+	OutCheckpoint.bRadarDisabled = Radar.IsValid() && Radar->IsDisabled();
 	OutCheckpoint.EvacTimer = EvacTimer;
 	OutCheckpoint.DeadGuards.Reset();
 
@@ -1361,6 +1745,11 @@ void ABurgutGreybox::ApplyCheckpoint(const FBurgutCheckpoint& Checkpoint)
 	WipeTimer = Checkpoint.WipeTimer;
 	RadioTimer = Checkpoint.RadioTimer;
 	bEvacCalled = Checkpoint.bEvacCalled;
+	RadarProgress = 0.f;
+	if (ABurgutRadar* R = Radar.Get())
+	{
+		R->SetDisabled(Checkpoint.bRadarDisabled);
+	}
 	EvacTimer = Checkpoint.EvacTimer;
 
 	for (const FBurgutDeadGuard& Dead : Checkpoint.DeadGuards)

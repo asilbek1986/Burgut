@@ -58,3 +58,46 @@ Keyingi safar kod yozilganda shu ro'yxatdan qo'shiladi.
 - [x] Burgut_Base endi faqat perimetrini ko'rsatadi (bShowOnlyPerimeter); eski past to'siq Norway_Perimeter_Wire yashirildi (o'chirilmagan). Darajaning eski nusxasi: Docs/Zaxira_2026-12-03_kech/Lvl_Norway.umap
 - [ ] MUHIM: o'yin mantig'i (terminal, generator, kamera xonasi, soqchi yo'llari) 80 x 80 m lik maket bo'yicha, ko'rinadigan Norway binolari esa boshqa joylarda. Ikkalasini bir-biriga moslash kerak.
 - [ ] Janubiy darvozadagi Norway yog'och to'sig'i (to'siq panjarasi) darvozani yopib turibdi - tekshirish.
+
+## Evakuatsiya nuqtasi (4-dekabr qarori)
+- [ ] Evakuatsiya bazadan uzoqqa: shimolda taxminan 500-800 m, fyord qirg'og'i yoki o'rmondagi ochiq joy (aniq joy manzara o'lchamiga qarab tanlanadi).
+- [ ] Bazadagi maydoncha dushmanniki bo'ladi (ustida dushman vertolyoti).
+- [ ] Yo'l: shimoliy darvozadan o'rmon orqali; yo'lda 1-2 patrul, qoyalar, eski kulba yoki radar posti, tog' daryosi ustidan ko'prik.
+- [ ] Vertolyot evakuatsiya nuqtasiga yetganda chaqiriladi, 60 soniya yashirinib kutish; trevoga bo'lsa quvib kelishadi.
+
+## Tog'lar va atrofni qarag'ayzor qilish (4-dekabr qarori)
+- [ ] Tog' yonbag'irlari va baza atrofini qarag'ay/archa bilan to'ldirish (PN_interactiveSpruceForest + Megaplants).
+- [ ] PCG yoki Foliage bilan avtomatik ekish: tik qoyalarda daraxt yo'q, tog' cho'qqisiga yaqin siyraklashadi (daraxt chizig'i), pastda zich.
+- [ ] Baza atrofida 30-50 m ochiq joy qoldirish (soqchilar ko'rishi uchun), evakuatsiya yo'li bo'ylab zichroq o'rmon (yashirinish uchun).
+- [ ] Unumdorlik: Nanite / LOD, uzoqdagi daraxtlar uchun cull distance; RTX 3060 noutbukda FPS tekshirish.
+- [ ] Daraxt LOD sozlamalari (4-dekabr qarori): 0-30 m to'liq sifat; 30-150 m soddalashgan LOD; 150 m dan nari impostor (yassi rasm); taxminan 400-600 m dan keyin chizilmaydi (cull distance), chegara tuman ichida qolsin. Nanite foliage'ni sinab ko'rish. Noutbukda FPS o'lchash.
+
+## 4-dekabr kechqurun: o'rmon va evakuatsiya (qilindi)
+- [x] **BurgutForest** (Source/Burgut/BurgutForest.*, darajada Burgut_Forest): qishki qoraqarag'aylar - ~16 800 katta, ~5 500 o'rta, ~5 500 nihol. Tik qiyalik (>34°), fyord, yo'l, qoya ustida yo'q; 150-230 m da siyraklashadi; baza atrofida 35 m ochiq, 35-70 m siyrak; evakuatsiya yo'li bo'ylab zich. LOD 5 bosqich, oxirgisi impostor; cull: katta 450-550 m, o'rta 250 m, nihol 90 m; shamol tebranishi 60 m gacha. Qayta ekish: Tools/place_forest.py (Seed o'zgartirsa boshqa o'rmon).
+- [x] FPS (1600x900): tepalikda 82-94, o'rmon ichida ~50.
+- [x] **Evakuatsiya nuqtasi**: fyord boshi, dunyo (290 m, 530 m), bazadan ~680 m (EvacPosM = 555.8, -395). 40 m ga yetganda vertolyot chaqiriladi (60 s), qo'ngach 9 m ga borish kerak. Qizil mash'ala (kodlar olingach), qo'nayotgan vertolyot projektori, ekranda va xaritada belgi + masofa. Bazadagi maydoncha endi "Dushman vertolyoti".
+- [x] 9-10-soqchilar: evakuatsiya yo'lida patrul (yo'laklari daraxtsiz).
+- [x] Sinov: -BurgutShot endi menyu/brifingsiz; -BurgutShotCodes (kodlar olingan holat); -BurgutAirTour (6 ta havo kamerasidan surat: Saved/BurgutTour_N.png).
+- [ ] Vertolyot modeli yo'q (faqat projektor nuri) - Tripo/Fab dan vertolyot.
+- [ ] Juda baland havodan (400 m+) qaralganda uzoq vodiy siyrak ko'rinadi (cull 550 m). O'yinchi yerda bo'lgani uchun muammo emas, kerak bo'lsa BigCullEndM ni oshirish.
+
+## Binolar tahlili (4-dekabr, BurgutTour suratlari bo'yicha)
+- [ ] Hamma binolar bir xil tekis tomli quti; eshik, zinapoya, shamollatish quvurlari kam. Har xil balandlik, nishabli tom, ayvon kerak.
+- [ ] Derazalarning hammasi bir xil ko'k yonadi - bir qismi o'chiq, bir qismi sariq bo'lsin.
+- [ ] Radar bazasida katta radar gumbazi/antenna ko'rinmaydi (bosh bino tomida faqat 2 ta kichik likopcha). Katta radar gumbazi + antenna machtasi.
+- [ ] Hovli yeri dog'li "kamuflyaj" - tozalangan beton/shibbalangan qor bilan almashtirish.
+- [ ] Baza tekis supada turibdi, janubiy devor tashqaridan juda baland qora plita bo'lib ko'rinadi; tashqi yon bag'ir bilan tabiiy ulash (qor uyumlari, qiyalik).
+- [ ] Janubiy darvozada darvozaning o'zi yo'q (ochiq teshik) - surma darvoza + qorovul budkasi.
+- [ ] Norway_Drift qor uyumlari qora chetli oq dog'lardek ko'rinadi (ayniqsa vertolyot maydonchasi atrofida) - olib tashlash yoki materialini tuzatish.
+- [ ] Generator, yoqilg'i bochkalari, mashina, konteynerlar - hovlida hayot belgilari (Modellar_navbati.md 1-to'plam).
+- [ ] Boshlanish nuqtasida qahramon qor qiyaligiga qarab turadi (bazani ko'rmaydi) - boshlanish joyi/yo'nalishini tuzatish.
+
+## 1-missiya: 4 ta vazifa (4-dekabr kechqurun)
+1. Kameralarni o'chirish - generatorni o'chirish yoki kamera navbatchisini zararsizlantirish (AreCamerasActive). Hozircha majburiy emas, xaritada belgilanadi.
+2. Kodlarni olish - server terminali, 40 s.
+3. Radarni ishdan chiqarish - radar barabanidagi boshqaruv panelida [E] 10 s bosib turiladi (o'q uzilsa yoki uzoqlashsa uziladi). Radar o'chgach: antenna to'xtaydi, chiroqlar so'nadi, paneldan uchqun chiqadi. Radar ishlab turganda evakuatsiya nuqtasida vertolyot chaqirilmaydi ("Radar ishlayapti - vertolyotni urib tushirishadi!"). Saqlashda radar holati ham saqlanadi.
+4. Evakuatsiya nuqtasiga yetish.
+- [x] 11-soqchi: radar paneli yonida turadi (baza tomonga qarab).
+- [x] Xaritada (M) o'ng tomonda VAZIFALAR ro'yxati [x]/[ ], belgilar 1-4. Kodlar olingach ekrandagi belgi avval radarga, radar o'chgach evakuatsiyaga ko'rsatadi.
+- [ ] 1-vazifani majburiy qilish kerakmi - foydalanuvchidan so'rash (masalan, kameralar ishlab tursa server xonasiga kirib bo'lmaydi).
+- [ ] Panel va eshik materiali (M_Norway_WeatheredZinc) juda och - to'q metall material kerak.
