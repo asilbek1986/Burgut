@@ -5,7 +5,7 @@ Keyingi safar kod yozilganda shu ro'yxatdan qo'shiladi.
 ## 1-missiya: o'yin jarayoni
 
 - [x] **Kodlarni yuklash 40 soniya.** (3-dekabr kechqurun: qilindi, HUD'da chiziq bor) Server terminalida [E] bosib turiladi, ekranda yuklash chizig'i chiqadi. Shu vaqt ichida server xonasi eshigi oldidan patrul o'tadi. Qahramon uzoqlashsa yoki o'q uzsa, yuklash to'xtaydi.
-- [ ] **Server paroli kazarmada.** (kazarma endi ichi bo'sh, eshikli - stol va parol qoldi) Parol kazarmadagi ofitser stolida turadi ([E] bilan olinadi). Parolsiz terminal "Parol kerak" deydi. Kazarmaga eshik va ichida stol qo'shiladi.
+- [x] **Server paroli kazarmada.** (9-dekabr: OfficerDesk, kazarma shimoli-g'arbiy burchagi; parolsiz terminal "Parol kerak" deydi; saqlashda ham yoziladi) (kazarma endi ichi bo'sh, eshikli - stol va parol qoldi) Parol kazarmadagi ofitser stolida turadi ([E] bilan olinadi). Parolsiz terminal "Parol kerak" deydi. Kazarmaga eshik va ichida stol qo'shiladi.
 - [x] **Evakuatsiya 60 soniya.** (3-dekabr kechqurun: qilindi) Shimoliy darvozadan chiqqach, signal beriladi va vertolyot 60 soniyada keladi. Shu vaqt ichida yashirinib turish kerak.
 - [ ] **Ixtiyoriy vazifalar (reyting uchun):** hech kimni o'ldirmaslik, yashirin hujjatni topish.
 
@@ -100,5 +100,5 @@ Keyingi safar kod yozilganda shu ro'yxatdan qo'shiladi.
 - [x] 11-soqchi: radar paneli yonida turadi (baza tomonga qarab).
 - [x] Xaritada (M) o'ng tomonda VAZIFALAR ro'yxati [x]/[ ], belgilar 1-4. Kodlar olingach ekrandagi belgi avval radarga, radar o'chgach evakuatsiyaga ko'rsatadi.
 - [x] QAROR (9-dekabr): 1-vazifa majburiy emas, lekin server xonasiga kamera (Cam_ServerRoom) qo'yiladi - kameralar yoniq bo'lsa, terminaldagi 40 s yuklash signal chaqiradi (ma'lumot o'chira boshlaydi, qo'shimcha kuch keladi). Kameralarni o'chirgan o'yinchi reytingda bonus oladi.
-- [ ] Cam_ServerRoom: terminalga qaragan kamera qo'shish (AddCamera, server xonasi).
+- [x] Cam_ServerRoom: terminalga qaragan kamera qo'shildi (9-dekabr, 288f3d7).
 - [ ] Panel va eshik materiali (M_Norway_WeatheredZinc) juda och - to'q metall material kerak.
