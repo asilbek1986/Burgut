@@ -355,6 +355,8 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 	AddBox(TEXT("Barracks_Roof"), FVector(2.f, -22.f, 4.1f), FVector(8.f, 14.f, 0.2f));
 	AddMapLabel(TEXT("Kazarma"), FVector2D(2.f, -22.f));
 	AddLight(TEXT("Light_Barracks"), FVector(2.f, -22.f, 3.8f), 40.f);
+	// Ofitser stoli: server paroli shu yerda ([E] bilan olinadi).
+	AddBox(TEXT("OfficerDesk"), FVector(4.5f, -27.f, 0.4f), FVector(1.4f, 0.8f, 0.8f));
 
 	// Generator shiyponi: janub tomoni ochiq, generator ichida (o'chirilsa projektorlar so'nadi).
 	AddBox(TEXT("GenShed_North"), FVector(6.f, 0.f, 2.f), FVector(0.3f, 10.f, 4.f));
@@ -409,6 +411,7 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 	AddCamera(TEXT("Cam_MainEntrance"), FVector(17.6f, -1.6f, 5.f), 180.f, -25.f); // bosh bino eshigi
 	AddCamera(TEXT("Cam_Yard"), FVector(-2.3f, 0.f, 4.f), 180.f, -20.f);          // hovli markazi, generator oldi
 	AddCamera(TEXT("Cam_NorthGate"), FVector(PerimeterNorthM - 0.5f, -(NorthGateWidthM * 0.5f + 0.5f), 4.f), 180.f, -20.f);   // shimoliy darvoza, ichkariga qaragan
+	AddCamera(TEXT("Cam_ServerRoom"), FVector(27.5f, 5.f, 3.5f), 144.f, -20.f);   // server xonasi, terminalga qaragan
 
 	// --- 5. Vertolyot maydonchasi (shimolda, to'siq tashqarisida, shimoliy darvoza ro'parasida) ---
 	AddBox(TEXT("Helipad"), FVector(GetHelipadPosM().X, GetHelipadPosM().Y, 0.07f), FVector(12.f, 12.f, 0.1f), 0.f, TEXT("Dushman vertolyoti"));
@@ -833,6 +836,7 @@ void ABurgutGreybox::UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero
 
 	// --- Radar posti: boshqaruv panelida E bosib turiladi (istalgan paytda qilish mumkin) ---
 	RadarNagTimer = FMath::Max(0.f, RadarNagTimer - DeltaSeconds);
+	PasswordNagTimer = FMath::Max(0.f, PasswordNagTimer - DeltaSeconds);
 	if (ABurgutRadar* R = Radar.Get())
 	{
 		if (!R->IsDisabled())
@@ -873,6 +877,15 @@ void ABurgutGreybox::UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero
 		const APlayerController* PC = Cast<APlayerController>(Hero->GetController());
 		if (bNear && PC && PC->IsInputKeyDown(EKeys::E))
 		{
+			if (!bHasPassword)
+			{
+				if (PasswordNagTimer <= 0.f)
+				{
+					PasswordNagTimer = 4.f;
+					Hero->ShowStatus(BT(TEXT("Terminal parol so'rayapti. Parol ofitserda - kazarmani tekshiring")), 4.f);
+				}
+				return;
+			}
 			UploadProgress += DeltaSeconds / FMath::Max(1.f, UploadSeconds);
 			if (UploadProgress >= 1.f)
 			{
@@ -1134,6 +1147,7 @@ void ABurgutGreybox::StartSelfShots()
 	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutShotCodes")))
 	{
 		bHasCodes = true;
+		bHasPassword = true;
 	}
 
 	FTimerHandle Handle;
@@ -1327,8 +1341,16 @@ FString ABurgutGreybox::GetInteractPrompt(const ABurgutCharacter* Hero) const
 	{
 		return RadarProgress > 0.f ? BT(TEXT("[E] bosib turing - radar o'chirilmoqda")) : BT(TEXT("[E] bosib turing - radarni ishdan chiqarish"));
 	}
+	if (!bHasPassword && IsHeroNear(Hero, GetPasswordPosM(), 1.8f))
+	{
+		return BT(TEXT("[E] Stoldagi qog'ozni olish"));
+	}
 	if (!bHasCodes && IsHeroNear(Hero, GetTerminalPosM(), 2.f))
 	{
+		if (!bHasPassword)
+		{
+			return BT(TEXT("Terminal: parol kerak"));
+		}
 		return UploadProgress > 0.f ? BT(TEXT("[E] bosib turing - kodlar yuklanmoqda")) : BT(TEXT("[E] bosib turing - kodlarni yuklash"));
 	}
 	if (IsHeroNear(Hero, GetGeneratorPosM(), 2.5f))
@@ -1343,6 +1365,13 @@ bool ABurgutGreybox::TryInteract(ABurgutCharacter* Hero)
 	// Radar paneli ham Tick'da (E bosib turiladi).
 	if (!IsRadarDisabled() && IsHeroNearRadarPanel(Hero))
 	{
+		return true;
+	}
+	// Ofitser stolidagi parol.
+	if (!bHasPassword && IsHeroNear(Hero, GetPasswordPosM(), 1.8f))
+	{
+		bHasPassword = true;
+		Hero->ShowStatus(BT(TEXT("Server paroli olindi - endi terminaldan kodlarni yuklash mumkin")), 4.f);
 		return true;
 	}
 	// Terminal: yuklash Tick'da, E bosib turilganda boradi. Bu yerda faqat tugmani "egallaymiz".
@@ -1714,6 +1743,7 @@ void ABurgutGreybox::CaptureCheckpoint(FBurgutCheckpoint& OutCheckpoint) const
 {
 	OutCheckpoint.bGeneratorOn = bGeneratorOn;
 	OutCheckpoint.bHasCodes = bHasCodes;
+	OutCheckpoint.bHasPassword = bHasPassword;
 	OutCheckpoint.bReinforcementsSent = bReinforcementsSent;
 	OutCheckpoint.WipeTimer = WipeTimer;
 	OutCheckpoint.RadioTimer = RadioTimer;
@@ -1741,6 +1771,7 @@ void ABurgutGreybox::ApplyCheckpoint(const FBurgutCheckpoint& Checkpoint)
 {
 	SetGeneratorOn(Checkpoint.bGeneratorOn, false);
 	bHasCodes = Checkpoint.bHasCodes;
+	bHasPassword = Checkpoint.bHasPassword;
 	bReinforcementsSent = Checkpoint.bReinforcementsSent;
 	WipeTimer = Checkpoint.WipeTimer;
 	RadioTimer = Checkpoint.RadioTimer;

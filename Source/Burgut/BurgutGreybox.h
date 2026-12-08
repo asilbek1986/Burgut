@@ -62,9 +62,12 @@ public:
 	FVector ToLocalMeters(const FVector& WorldPos) const;
 
 	bool HasCodes() const { return bHasCodes; }
+	bool HasPassword() const { return bHasPassword; }
 	bool IsMissionComplete() const { return bMissionComplete; }
 
 	static FVector2D GetTerminalPosM() { return FVector2D(22.f, 9.f); }
+	/** Server paroli: kazarmadagi ofitser stoli. */
+	static FVector2D GetPasswordPosM() { return FVector2D(4.5f, -27.f); }
 	static FVector2D GetGeneratorPosM() { return FVector2D(1.f, 0.f); }
 
 	/** Nuqta yoritilganmi: projektor nuri yoki soqchi fonari ostida, to'siqsiz. Kunduzi doim true. */
@@ -370,6 +373,10 @@ private:
 
 	bool bHasCodes = false;
 	bool bMissionComplete = false;
+
+	// Server paroli (kazarmadagi stolda); parolsiz terminal kodlarni bermaydi
+	bool bHasPassword = false;
+	float PasswordNagTimer = 0.f;
 
 	// Kodlarni yuklash (40 s) va evakuatsiya (60 s)
 	float UploadProgress = 0.f;

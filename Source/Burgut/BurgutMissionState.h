@@ -55,6 +55,7 @@ struct FBurgutCheckpoint
 	bool bEvacCalled = false;
 	float EvacTimer = -1.f;
 	bool bRadarDisabled = false;
+	bool bHasPassword = false;
 };
 
 struct FBurgutMissionStats

@@ -206,3 +206,7 @@
 "2. Kodlarni olish","2. Получить коды","2. Get the codes"
 "3. Radarni ishdan chiqarish","3. Вывести радар из строя","3. Sabotage the radar"
 "4. Evakuatsiya nuqtasiga yetish","4. Добраться до точки эвакуации","4. Reach the extraction point"
+"Terminal parol so'rayapti. Parol ofitserda - kazarmani tekshiring","Терминал запрашивает пароль. Пароль у офицера - проверьте казарму","The terminal asks for a password. The officer has it - check the barracks"
+"[E] Stoldagi qog'ozni olish","[E] Взять записку со стола","[E] Take the note from the desk"
+"Terminal: parol kerak","Терминал: нужен пароль","Terminal: password required"
+"Server paroli olindi - endi terminaldan kodlarni yuklash mumkin","Пароль от сервера получен - теперь можно скачать коды с терминала","Server password obtained - you can now download the codes from the terminal"
