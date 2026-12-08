@@ -99,5 +99,6 @@ Keyingi safar kod yozilganda shu ro'yxatdan qo'shiladi.
 4. Evakuatsiya nuqtasiga yetish.
 - [x] 11-soqchi: radar paneli yonida turadi (baza tomonga qarab).
 - [x] Xaritada (M) o'ng tomonda VAZIFALAR ro'yxati [x]/[ ], belgilar 1-4. Kodlar olingach ekrandagi belgi avval radarga, radar o'chgach evakuatsiyaga ko'rsatadi.
-- [ ] 1-vazifani majburiy qilish kerakmi - foydalanuvchidan so'rash (masalan, kameralar ishlab tursa server xonasiga kirib bo'lmaydi).
+- [x] QAROR (9-dekabr): 1-vazifa majburiy emas, lekin server xonasiga kamera (Cam_ServerRoom) qo'yiladi - kameralar yoniq bo'lsa, terminaldagi 40 s yuklash signal chaqiradi (ma'lumot o'chira boshlaydi, qo'shimcha kuch keladi). Kameralarni o'chirgan o'yinchi reytingda bonus oladi.
+- [ ] Cam_ServerRoom: terminalga qaragan kamera qo'shish (AddCamera, server xonasi).
 - [ ] Panel va eshik materiali (M_Norway_WeatheredZinc) juda och - to'q metall material kerak.

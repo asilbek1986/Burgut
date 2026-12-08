@@ -9,8 +9,8 @@ Tartib: avval 1-missiya gameplay'i to'liq ishlaydi, keyin 3D va grafika. Vaqt: k
 Navbatdagi vazifalar:
 1. [x] B-004 GitHub'ga zaxira (commit 4383bc7)
 2. [ ] B-058 Radar vazifasini o'ynab sinash
-3. [ ] B-055 1-vazifa (kameralar) majburiymi - Asilbek qarori
-4. [ ] B-058 Kazarmadagi server paroli
+3. [x] B-055 1-vazifa: majburiy emas, server xonasida kamera (Cam_ServerRoom) - qaror 9-dek
+4. [ ] B-058 Kazarmadagi server paroli + Cam_ServerRoom
 5. [ ] B-047 Maketni Norvegiya binolariga moslash
 6. [ ] B-048/B-079 Interyer collision
 7. [ ] B-018 Yangi agentlarni TeamSubsystem va AgentMind'ga ulash (BUG-001, 003, 009)
