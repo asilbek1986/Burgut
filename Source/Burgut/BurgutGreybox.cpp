@@ -292,10 +292,10 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 	AddBox(TEXT("Fence_West_B"), FVector((PN - 10.f) * 0.5f, -PW, 2.f), FVector(PN + 10.f, 0.3f, 4.f));
 	AddMapLabel(TEXT("A teshik"), FVector2D(-10.5f, -PW - 4.f));
 
-	// B: janubiy devordagi 8 m lik asosiy darvoza.
-	AddBox(TEXT("Fence_South_A"), FVector(-PS, -(PW + 4.f) * 0.5f, 2.f), FVector(0.3f, PW - 4.f, 4.f));
-	AddBox(TEXT("Fence_South_B"), FVector(-PS, (PW + 4.f) * 0.5f, 2.f), FVector(0.3f, PW - 4.f, 4.f));
-	AddBox(TEXT("GateBooth"), FVector(-PS - 4.f, 7.f, 1.25f), FVector(3.f, 3.f, 2.5f), 0.f, TEXT("B darvoza"));
+	// B: janubiy devordagi 10 m lik asosiy darvoza (Norvegiya yo'li va chiroqlari bo'yicha, y = -27..-17).
+	AddBox(TEXT("Fence_South_A"), FVector(-PS, -(PW + 27.f) * 0.5f, 2.f), FVector(0.3f, PW - 27.f, 4.f));
+	AddBox(TEXT("Fence_South_B"), FVector(-PS, (PW - 17.f) * 0.5f, 2.f), FVector(0.3f, PW + 17.f, 4.f));
+	AddBox(TEXT("GateBooth"), FVector(-PS - 4.f, -31.f, 1.25f), FVector(3.f, 3.f, 2.5f), 0.f, TEXT("B darvoza"));
 
 	// C: sharqiy devor ostidagi qor bosgan drenaj quvuri (x = -28.8..-27.2).
 	// Balandligi 1,2 m - faqat cho'kib (C tugmasi) o'tiladi.
@@ -309,20 +309,20 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 
 	// --- Qo'riqchi minoralari: shimoli-g'arb va shimoli-sharq burchaklarida ---
 	// Kuzatuv maydonchasi 5,4 m balandlikda (MOUT minorasi modeliga mos).
-	AddBox(TEXT("WatchTower_NW"), FVector(PN - 4.f, -(PW - 4.f), 2.7f), FVector(3.f, 3.f, 5.4f), 0.f, TEXT("Minora"));
-	AddBox(TEXT("WatchTower_NE"), FVector(PN - 4.f, PW - 4.f, 2.7f), FVector(3.f, 3.f, 5.4f), 0.f, TEXT("Minora"));
+	AddBox(TEXT("WatchTower_NW"), FVector(36.3f, -67.5f, 4.7f), FVector(3.f, 3.f, 9.4f), 0.f, TEXT("Minora"));
+	AddBox(TEXT("WatchTower_NE"), FVector(36.3f, 67.5f, 4.7f), FVector(3.f, 3.f, 9.4f), 0.f, TEXT("Minora"));
 
 	// --- 4. Bosh bino: shimolda, markazda. 14 x 24 m, balandligi 6 m.
 	// Janubiy eshik hovliga, shimoliy orqa eshik shimoliy darvozaga qaragan.
-	AddBox(TEXT("Main_NorthWall_A"), FVector(32.f, -6.5f, 3.f), FVector(0.4f, 11.f, 6.f));
-	AddBox(TEXT("Main_NorthWall_B"), FVector(32.f, 6.5f, 3.f), FVector(0.4f, 11.f, 6.f));
-	AddBox(TEXT("Main_NorthDoorTop"), FVector(32.f, 0.f, 5.f), FVector(0.4f, 2.f, 2.f));
-	AddBox(TEXT("Main_SouthWall_A"), FVector(18.f, -6.5f, 3.f), FVector(0.4f, 11.f, 6.f));
-	AddBox(TEXT("Main_SouthWall_B"), FVector(18.f, 6.5f, 3.f), FVector(0.4f, 11.f, 6.f));
-	AddBox(TEXT("Main_DoorTop"), FVector(18.f, 0.f, 5.f), FVector(0.4f, 2.f, 2.f));
-	AddBox(TEXT("Main_WestWall"), FVector(25.f, -12.f, 3.f), FVector(14.f, 0.4f, 6.f));
-	AddBox(TEXT("Main_EastWall"), FVector(25.f, 12.f, 3.f), FVector(14.f, 0.4f, 6.f));
-	AddBox(TEXT("Main_Roof"), FVector(25.f, 0.f, 6.1f), FVector(14.f, 24.f, 0.2f));
+	AddBox(TEXT("Main_NorthWall_A"), FVector(41.3f, -16.25f, 3.f), FVector(0.4f, 30.5f, 6.f));
+	AddBox(TEXT("Main_NorthWall_B"), FVector(41.3f, 16.25f, 3.f), FVector(0.4f, 30.5f, 6.f));
+	AddBox(TEXT("Main_NorthDoorTop"), FVector(41.3f, 0.f, 5.f), FVector(0.4f, 2.f, 2.f));
+	AddBox(TEXT("Main_SouthWall_A"), FVector(22.3f, -16.25f, 3.f), FVector(0.4f, 30.5f, 6.f));
+	AddBox(TEXT("Main_SouthWall_B"), FVector(22.3f, 16.25f, 3.f), FVector(0.4f, 30.5f, 6.f));
+	AddBox(TEXT("Main_DoorTop"), FVector(22.3f, 0.f, 5.f), FVector(0.4f, 2.f, 2.f));
+	AddBox(TEXT("Main_WestWall"), FVector(31.8f, -31.5f, 3.f), FVector(19.f, 0.4f, 6.f));
+	AddBox(TEXT("Main_EastWall"), FVector(31.8f, 31.5f, 3.f), FVector(19.f, 0.4f, 6.f));
+	AddBox(TEXT("Main_Roof"), FVector(31.8f, 0.f, 6.1f), FVector(19.f, 63.f, 0.2f));
 	AddMapLabel(TEXT("Bosh bino"), FVector2D(31.f, -6.f));   // "1. Kodlar" belgisidan chetroqda
 
 	// Tomdagi radar antennasi (trevoga sirenasi ham shu yerda).
@@ -330,63 +330,64 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 	AddBox(TEXT("Radar_Dish"), FVector(28.f, -8.f, 13.f), FVector(5.f, 0.6f, 3.5f), 30.f);
 
 	// Server xonasi: binoning sharqiy qismi (y = 4..12), devorida 1 m lik eshik (x = 24..25).
-	AddBox(TEXT("Server_Wall_A"), FVector(21.f, 4.f, 3.f), FVector(6.f, 0.3f, 6.f));
-	AddBox(TEXT("Server_Wall_B"), FVector(28.5f, 4.f, 3.f), FVector(7.f, 0.3f, 6.f));
-	AddBox(TEXT("Server_DoorTop"), FVector(24.5f, 4.f, 4.f), FVector(1.f, 0.3f, 4.f));
+	AddBox(TEXT("Server_Wall_A"), FVector(25.65f, 15.f, 3.f), FVector(6.7f, 0.3f, 6.f));
+	AddBox(TEXT("Server_Wall_B"), FVector(31.f, 15.f, 3.f), FVector(2.f, 0.3f, 6.f));
+	AddBox(TEXT("Server_DoorTop"), FVector(29.5f, 15.f, 4.f), FVector(1.f, 0.3f, 4.f));
+	AddBox(TEXT("Server_Wall_C"), FVector(32.f, 23.25f, 3.f), FVector(0.3f, 16.5f, 6.f));
 
 	// Server shkaflari va terminal (missiya maqsadi).
-	AddBox(TEXT("Server_Rack_1"), FVector(27.f, 11.2f, 1.f), FVector(1.f, 0.7f, 2.f));
-	AddBox(TEXT("Server_Rack_2"), FVector(28.6f, 11.2f, 1.f), FVector(1.f, 0.7f, 2.f));
-	AddBox(TEXT("Server_Rack_3"), FVector(30.2f, 11.2f, 1.f), FVector(1.f, 0.7f, 2.f));
-	AddBox(TEXT("Server_Terminal"), FVector(22.f, 9.f, 0.6f), FVector(1.f, 1.5f, 1.2f));
+	AddBox(TEXT("Server_Rack_1"), FVector(31.3f, 18.5f, 1.f), FVector(0.7f, 1.f, 2.f));
+	AddBox(TEXT("Server_Rack_2"), FVector(31.3f, 20.1f, 1.f), FVector(0.7f, 1.f, 2.f));
+	AddBox(TEXT("Server_Rack_3"), FVector(31.3f, 21.7f, 1.f), FVector(0.7f, 1.f, 2.f));
+	AddBox(TEXT("Server_Terminal"), FVector(24.f, 28.f, 0.6f), FVector(1.f, 1.5f, 1.2f));
 
 	// Bino ichidagi chiroqlar.
 	AddLight(TEXT("Light_Hall"), FVector(25.f, -6.f, 5.2f), 60.f);
-	AddLight(TEXT("Light_Server"), FVector(25.f, 8.f, 5.2f), 60.f);
+	AddLight(TEXT("Light_Server"), FVector(27.f, 23.f, 5.2f), 60.f);
 
 	// --- 3. Hovli, o'rta qator: kazarma (g'arb), generator (markaz), kamera xonasi (sharq) ---
 	// Kazarma: 8 x 14 m, ichi bo'sh, eshigi janubda (y = -21.8..-19.8), hovliga qaragan.
-	AddBox(TEXT("Barracks_North"), FVector(6.f, -22.f, 2.f), FVector(0.3f, 14.f, 4.f));
-	AddBox(TEXT("Barracks_South_A"), FVector(-2.f, -25.4f, 2.f), FVector(0.3f, 7.2f, 4.f));
-	AddBox(TEXT("Barracks_South_B"), FVector(-2.f, -17.4f, 2.f), FVector(0.3f, 4.8f, 4.f));
-	AddBox(TEXT("Barracks_DoorTop"), FVector(-2.f, -20.8f, 3.25f), FVector(0.3f, 2.f, 1.5f));
-	AddBox(TEXT("Barracks_West"), FVector(2.f, -29.f, 2.f), FVector(8.f, 0.3f, 4.f));
-	AddBox(TEXT("Barracks_East"), FVector(2.f, -15.f, 2.f), FVector(8.f, 0.3f, 4.f));
-	AddBox(TEXT("Barracks_Roof"), FVector(2.f, -22.f, 4.1f), FVector(8.f, 14.f, 0.2f));
-	AddMapLabel(TEXT("Kazarma"), FVector2D(2.f, -22.f));
-	AddLight(TEXT("Light_Barracks"), FVector(2.f, -22.f, 3.8f), 40.f);
+	AddBox(TEXT("Barracks_North"), FVector(8.15f, -43.5f, 2.f), FVector(0.3f, 30.f, 4.f));
+	AddBox(TEXT("Barracks_South_A"), FVector(-6.15f, -51.5f, 2.f), FVector(0.3f, 14.f, 4.f));
+	AddBox(TEXT("Barracks_South_B"), FVector(-6.15f, -35.5f, 2.f), FVector(0.3f, 14.f, 4.f));
+	AddBox(TEXT("Barracks_DoorTop"), FVector(-6.15f, -43.5f, 3.25f), FVector(0.3f, 2.f, 1.5f));
+	AddBox(TEXT("Barracks_West"), FVector(1.f, -58.5f, 2.f), FVector(14.3f, 0.3f, 4.f));
+	AddBox(TEXT("Barracks_East"), FVector(1.f, -28.5f, 2.f), FVector(14.3f, 0.3f, 4.f));
+	AddBox(TEXT("Barracks_Roof"), FVector(1.f, -43.5f, 4.1f), FVector(14.3f, 30.f, 0.2f));
+	AddMapLabel(TEXT("Kazarma"), FVector2D(1.f, -43.5f));
+	AddLight(TEXT("Light_Barracks"), FVector(1.f, -43.5f, 3.8f), 40.f);
 	// Ofitser stoli: server paroli shu yerda ([E] bilan olinadi).
-	AddBox(TEXT("OfficerDesk"), FVector(4.5f, -27.f, 0.4f), FVector(1.4f, 0.8f, 0.8f));
+	AddBox(TEXT("OfficerDesk"), FVector(6.5f, -56.5f, 0.4f), FVector(0.8f, 1.4f, 0.8f));
 
 	// Generator shiyponi: janub tomoni ochiq, generator ichida (o'chirilsa projektorlar so'nadi).
-	AddBox(TEXT("GenShed_North"), FVector(6.f, 0.f, 2.f), FVector(0.3f, 10.f, 4.f));
-	AddBox(TEXT("GenShed_West"), FVector(2.f, -5.f, 2.f), FVector(8.f, 0.3f, 4.f));
-	AddBox(TEXT("GenShed_East"), FVector(2.f, 5.f, 2.f), FVector(8.f, 0.3f, 4.f));
-	AddBox(TEXT("GenShed_Roof"), FVector(2.f, 0.f, 4.1f), FVector(8.f, 10.f, 0.2f));
+	AddBox(TEXT("GenShed_North"), FVector(8.15f, 0.f, 2.f), FVector(0.3f, 25.5f, 4.f));
+	AddBox(TEXT("GenShed_West"), FVector(1.f, -12.75f, 2.f), FVector(14.3f, 0.3f, 4.f));
+	AddBox(TEXT("GenShed_East"), FVector(1.f, 12.75f, 2.f), FVector(14.3f, 0.3f, 4.f));
+	AddBox(TEXT("GenShed_Roof"), FVector(1.f, 0.f, 4.1f), FVector(14.3f, 25.5f, 0.2f));
 	AddBox(TEXT("Generator"), FVector(GetGeneratorPosM().X, GetGeneratorPosM().Y, 0.75f), FVector(2.f, 1.5f, 1.5f));
-	AddMapLabel(TEXT("Generator"), FVector2D(9.f, 0.f));   // shiypon tepasida, kamera xonasi yozuviga tegmasin
+	AddMapLabel(TEXT("Generator"), FVector2D(4.f, 6.f));   // shiypon tepasida, kamera xonasi yozuviga tegmasin
 
 	// Kamera xonasi: 8 x 12 m, eshigi janubda (y = 20..22), ichida navbatchi va monitorlar.
-	AddBox(TEXT("CamRoom_North"), FVector(6.f, 22.f, 2.f), FVector(0.3f, 12.f, 4.f));
-	AddBox(TEXT("CamRoom_South_A"), FVector(-2.f, 18.f, 2.f), FVector(0.3f, 4.f, 4.f));
-	AddBox(TEXT("CamRoom_South_B"), FVector(-2.f, 25.f, 2.f), FVector(0.3f, 6.f, 4.f));
-	AddBox(TEXT("CamRoom_DoorTop"), FVector(-2.f, 21.f, 3.25f), FVector(0.3f, 2.f, 1.5f));
-	AddBox(TEXT("CamRoom_West"), FVector(2.f, 16.f, 2.f), FVector(8.f, 0.3f, 4.f));
-	AddBox(TEXT("CamRoom_East"), FVector(2.f, 28.f, 2.f), FVector(8.f, 0.3f, 4.f));
-	AddBox(TEXT("CamRoom_Roof"), FVector(2.f, 22.f, 4.1f), FVector(8.f, 12.f, 0.2f));
-	AddBox(TEXT("CamRoom_Desk"), FVector(5.f, 22.f, 0.5f), FVector(1.f, 3.f, 1.f));
-	AddMapLabel(TEXT("Kamera xonasi"), FVector2D(2.f, 22.f));
-	AddLight(TEXT("Light_CamRoom"), FVector(2.f, 22.f, 3.8f), 40.f);
+	AddBox(TEXT("CamRoom_North"), FVector(8.15f, 43.5f, 2.f), FVector(0.3f, 30.f, 4.f));
+	AddBox(TEXT("CamRoom_South_A"), FVector(-6.3f, 35.5f, 2.f), FVector(0.3f, 14.f, 4.f));
+	AddBox(TEXT("CamRoom_South_B"), FVector(-6.3f, 51.5f, 2.f), FVector(0.3f, 14.f, 4.f));
+	AddBox(TEXT("CamRoom_DoorTop"), FVector(-6.3f, 43.5f, 3.25f), FVector(0.3f, 2.f, 1.5f));
+	AddBox(TEXT("CamRoom_West"), FVector(1.f, 28.5f, 2.f), FVector(14.5f, 0.3f, 4.f));
+	AddBox(TEXT("CamRoom_East"), FVector(1.f, 58.5f, 2.f), FVector(14.5f, 0.3f, 4.f));
+	AddBox(TEXT("CamRoom_Roof"), FVector(1.f, 43.5f, 4.1f), FVector(14.5f, 30.f, 0.2f));
+	AddBox(TEXT("CamRoom_Desk"), FVector(4.8f, 48.1f, 0.5f), FVector(1.35f, 6.2f, 1.f));
+	AddMapLabel(TEXT("Kamera xonasi"), FVector2D(1.f, 43.5f));
+	AddLight(TEXT("Light_CamRoom"), FVector(1.f, 43.5f, 3.8f), 40.f);
 
 	// --- Hovli, janubiy qator: garaj (g'arb), yashiklar ombori (sharq) ---
-	AddBox(TEXT("Garage"), FVector(-20.f, -22.f, 2.5f), FVector(10.f, 12.f, 5.f), 0.f, TEXT("Garaj"));
-	AddBox(TEXT("Truck"), FVector(-22.f, -12.f, 2.45f), FVector(6.5f, 4.1f, 4.9f));   // radarli harbiy yuk mashinasi o'lchami
+	AddBox(TEXT("Garage"), FVector(-29.f, -43.5f, 2.5f), FVector(13.7f, 30.f, 5.f), 0.f, TEXT("Garaj"));
+	AddBox(TEXT("Truck"), FVector(-29.f, -51.f, 2.45f), FVector(6.5f, 4.1f, 4.9f));   // radarli harbiy yuk mashinasi, garaj ichida
 
-	AddBox(TEXT("Crate_Depot_1"), FVector(-22.f, 18.f, 1.f), FVector(3.f, 2.f, 2.f));
-	AddBox(TEXT("Crate_Depot_2"), FVector(-19.f, 21.5f, 1.f), FVector(2.f, 3.f, 2.f), 10.f);
-	AddBox(TEXT("Crate_Depot_3"), FVector(-23.f, 24.f, 0.75f), FVector(2.f, 2.f, 1.5f));
-	AddBox(TEXT("Crate_Depot_4"), FVector(-18.f, 26.f, 0.6f), FVector(1.2f, 1.2f, 1.2f));
-	AddMapLabel(TEXT("Yashiklar"), FVector2D(-21.f, 22.f));
+	AddBox(TEXT("Crate_Depot_1"), FVector(-32.f, 39.f, 1.f), FVector(3.f, 2.f, 2.f));
+	AddBox(TEXT("Crate_Depot_2"), FVector(-29.f, 42.5f, 1.f), FVector(2.f, 3.f, 2.f), 10.f);
+	AddBox(TEXT("Crate_Depot_3"), FVector(-33.f, 45.f, 0.75f), FVector(2.f, 2.f, 1.5f));
+	AddBox(TEXT("Crate_Depot_4"), FVector(-28.f, 47.f, 0.6f), FVector(1.2f, 1.2f, 1.2f));
+	AddMapLabel(TEXT("Yashiklar"), FVector2D(-31.f, 43.f));
 
 	// Hovlida yashirinish uchun alohida yashiklar.
 	AddBox(TEXT("Crate_1"), FVector(-30.f, -12.f, 0.6f), FVector(1.2f, 1.2f, 1.2f));
@@ -400,18 +401,18 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 	// Garaj va yashiklar orqasidagi burchaklar qasddan qorong'i qoldirilgan. ---
 	if (bNight)
 	{
-		AddProjector(TEXT("Projector_TowerNW"), FVector(PerimeterNorthM - 4.f, -(PerimeterHalfWidthM - 4.f), 6.2f), 135.f, -14.f, true);
-		AddProjector(TEXT("Projector_TowerNE"), FVector(PerimeterNorthM - 4.f, PerimeterHalfWidthM - 4.f, 6.2f), 225.f, -14.f, true);
-		AddProjector(TEXT("Projector_MainFront"), FVector(17.5f, 0.f, 5.5f), 180.f, -25.f, false);
-		AddProjector(TEXT("Projector_Gate"), FVector(-PerimeterSouthM - 1.f, 0.f, 4.f), 0.f, -20.f, false);
+		AddProjector(TEXT("Projector_TowerNW"), FVector(36.3f, -67.5f, 10.2f), 118.f, -14.f, true);
+		AddProjector(TEXT("Projector_TowerNE"), FVector(36.3f, 67.5f, 10.2f), 242.f, -14.f, true);
+		AddProjector(TEXT("Projector_MainFront"), FVector(21.f, 0.f, 7.f), 180.f, -25.f, false);
+		AddProjector(TEXT("Projector_Gate"), FVector(-PerimeterSouthM - 1.f, -22.f, 4.f), 0.f, -20.f, false);
 	}
 
 	// --- Kuzatuv kameralari (sekin aylanadi; generator o'chsa yoki navbatchi o'lsa ishlamaydi) ---
-	AddCamera(TEXT("Cam_GateB"), FVector(-PerimeterSouthM + 0.5f, 4.5f, 4.f), 180.f, -20.f);       // B darvoza, tashqariga qaragan
-	AddCamera(TEXT("Cam_MainEntrance"), FVector(17.6f, -1.6f, 5.f), 180.f, -25.f); // bosh bino eshigi
-	AddCamera(TEXT("Cam_Yard"), FVector(-2.3f, 0.f, 4.f), 180.f, -20.f);          // hovli markazi, generator oldi
-	AddCamera(TEXT("Cam_NorthGate"), FVector(PerimeterNorthM - 0.5f, -(NorthGateWidthM * 0.5f + 0.5f), 4.f), 180.f, -20.f);   // shimoliy darvoza, ichkariga qaragan
-	AddCamera(TEXT("Cam_ServerRoom"), FVector(27.5f, 5.f, 3.5f), 144.f, -20.f);   // server xonasi, terminalga qaragan
+	AddCamera(TEXT("Cam_GateB"), FVector(-53.f, -14.2f, 3.6f), 180.f, -20.f);       // B darvoza, tashqariga qaragan
+	AddCamera(TEXT("Cam_MainEntrance"), FVector(21.5f, -3.8f, 4.8f), 180.f, -25.f); // bosh bino eshigi
+	AddCamera(TEXT("Cam_Yard"), FVector(-6.7f, -9.2f, 4.4f), 180.f, -20.f);          // hovli markazi, generator oldi
+	AddCamera(TEXT("Cam_NorthGate"), FVector(53.9f, -12.8f, 4.f), 180.f, -20.f);   // shimoliy darvoza, ichkariga qaragan
+	AddCamera(TEXT("Cam_ServerRoom"), FVector(31.4f, 24.5f, 3.5f), 158.f, -20.f);   // server xonasi, terminalga qaragan
 
 	// --- 5. Vertolyot maydonchasi (shimolda, to'siq tashqarisida, shimoliy darvoza ro'parasida) ---
 	AddBox(TEXT("Helipad"), FVector(GetHelipadPosM().X, GetHelipadPosM().Y, 0.07f), FVector(12.f, 12.f, 0.1f), 0.f, TEXT("Dushman vertolyoti"));
@@ -435,10 +436,20 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 			const FString CompName = Comp->GetName();
 			const bool bPerimeter = CompName.StartsWith(TEXT("Fence_")) || CompName.StartsWith(TEXT("Culvert_"))
 				|| CompName.StartsWith(TEXT("WireNet")) || CompName.Contains(TEXT("zjtmfhciy"));
-			if (!bPerimeter)
+			// O'yin obyektlari ko'rinib turadi (hozircha kulrang kub, keyin modellar bilan almashadi).
+			const bool bProp = CompName.StartsWith(TEXT("Generator")) || CompName.StartsWith(TEXT("Server_Terminal"))
+				|| CompName.StartsWith(TEXT("Server_Rack")) || CompName.StartsWith(TEXT("OfficerDesk"));
+			// Ko'rinmas, lekin oyoq osti kerak: hovli yeri va minora kabinasining poli.
+			const bool bKeepCollision = CompName.StartsWith(TEXT("Ground_Yard")) || CompName.StartsWith(TEXT("WatchTower"));
+			if (!bPerimeter && !bProp)
 			{
 				Comp->SetVisibility(false);
 				Comp->SetHiddenInGame(true);
+				if (UPrimitiveComponent* Prim = Cast<UPrimitiveComponent>(Comp))
+				{
+					// Ko'rinadigan Norvegiya binolarining o'z to'qnashuvi bor - yashirin kublar "ko'rinmas devor" bo'lmasin.
+					Prim->SetCollisionEnabled(bKeepCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+				}
 			}
 		}
 	}
@@ -631,27 +642,27 @@ void ABurgutGreybox::BeginPlay()
 		const float PN = PerimeterNorthM;
 		const float PS = PerimeterSouthM;
 		const float PW = PerimeterHalfWidthM;
-		SpawnGuard({ FVector(-PS + 5.f, -8.f, 1.f), FVector(-PS + 5.f, 8.f, 1.f) });
+		SpawnGuard({ FVector(-PS + 5.f, -29.f, 1.f), FVector(-PS + 5.f, -15.f, 1.f) });
 
 		// 2. Ichki perimetr bo'ylab aylanadi (C quvur va A teshik yonidan o'tadi).
 		const TArray<FVector> PerimeterRoute = { FVector(-PS + 8.f, -(PW - 6.f), 1.f), FVector(PN - 9.f, -(PW - 6.f), 1.f), FVector(PN - 3.f, -(PW - 10.f), 1.f), FVector(PN - 3.f, PW - 10.f, 1.f), FVector(PN - 9.f, PW - 6.f, 1.f), FVector(-PS + 8.f, PW - 6.f, 1.f) };
 		ABurgutGuard* PerimeterLeader = SpawnGuard(PerimeterRoute);
 
 		// 3. Bosh bino atrofida.
-		SpawnGuard({ FVector(16.f, -15.f, 1.f), FVector(16.f, 15.f, 1.f), FVector(35.f, 15.f, 1.f), FVector(35.f, -15.f, 1.f) });
+		SpawnGuard({ FVector(19.f, -34.f, 1.f), FVector(19.f, 34.f, 1.f), FVector(44.f, 34.f, 1.f), FVector(44.f, -34.f, 1.f) });
 
 		// 4. Bosh bino ichida, server xonasi eshigi yonidan o'tadi.
-		SpawnGuard({ FVector(20.f, -10.f, 1.f), FVector(30.f, -10.f, 1.f), FVector(30.f, 2.f, 1.f), FVector(20.f, 2.f, 1.f) });
+		SpawnGuard({ FVector(24.f, 0.f, 1.f), FVector(29.f, 0.f, 1.f), FVector(29.f, 13.f, 1.f), FVector(29.f, -28.f, 1.f) });
 
 		// 5. Hovli bo'ylab: o'rta qator bilan janubiy qator orasida.
-		SpawnGuard({ FVector(-8.f, -31.f, 1.f), FVector(-8.f, 31.f, 1.f), FVector(10.f, 31.f, 1.f), FVector(10.f, -31.f, 1.f) });
+		SpawnGuard({ FVector(-10.f, -26.f, 1.f), FVector(-10.f, 26.f, 1.f), FVector(-18.f, 26.f, 1.f), FVector(-18.f, -26.f, 1.f) });
 
 		// 6-7. Minoralardagi qo'riqchilar: uzoqni ko'radi, joyidan qimirlamaydi.
-		SpawnPostGuard(FVector(PN - 4.f, -(PW - 4.f), 6.4f), 135.f, 60.f, 40.f, 12.f);
-		SpawnPostGuard(FVector(PN - 4.f, PW - 4.f, 6.4f), 225.f, 60.f, 40.f, 12.f);
+		SpawnPostGuard(FVector(36.3f, -67.5f, 10.4f), 118.f, 60.f, 40.f, 12.f);
+		SpawnPostGuard(FVector(36.3f, 67.5f, 10.4f), 242.f, 60.f, 40.f, 12.f);
 
 		// 8. Kamera navbatchisi (kamera xonasida, eshikka qarab o'tiradi). U o'lsa, kameralar hech kimga ko'rinmaydi.
-		CameraOperator = SpawnPostGuard(FVector(3.5f, 22.f, 1.f), 180.f, 30.f, 15.f, 6.f);
+		CameraOperator = SpawnPostGuard(FVector(3.3f, 46.f, 1.f), 0.f, 30.f, 15.f, 6.f);   // monitorlarga qarab, eshik orqasida
 
 		// 9-10. Evakuatsiya yo'lidagi patrullar (faqat tog'-manzarada; nuqtalar dunyo metrlarida,
 		// yo'laklari ABurgutForest::ClearLanesM da daraxtsiz qoldirilgan).
@@ -702,7 +713,7 @@ void ABurgutGreybox::BeginPlay()
 		{
 			if (UClass* EnemyClass = LoadClass<ABurgutEnemyBase>(nullptr, TEXT("/BurgutAI/Agents/Dushmanlar/BP_Dushman_Soqchi.BP_Dushman_Soqchi_C")))
 			{
-				const TArray<FVector> RouteM = { FVector(10.f, 31.f, 1.f), FVector(10.f, -31.f, 1.f), FVector(-8.f, -31.f, 1.f), FVector(-8.f, 31.f, 1.f) };
+				const TArray<FVector> RouteM = { FVector(-18.f, 26.f, 1.f), FVector(-18.f, -26.f, 1.f), FVector(-10.f, -26.f, 1.f), FVector(-10.f, 26.f, 1.f) };
 				TArray<FVector> Route;
 				for (const FVector& PM : RouteM)
 				{
@@ -1602,7 +1613,7 @@ void ABurgutGreybox::UpdateReinforcements(float DeltaSeconds, ABurgutCharacter* 
 	const FVector Target = Alerted ? Alerted->GetLastKnownLocation() : Hero->GetActorLocation();
 
 	// Kazarmaning janubiy eshigidan chiqadi.
-	const FVector Starts[3] = { FVector(-3.f, -26.f, 1.f), FVector(-3.f, -22.f, 1.f), FVector(-3.f, -18.f, 1.f) };
+	const FVector Starts[3] = { FVector(-4.f, -46.f, 1.f), FVector(-4.f, -43.5f, 1.f), FVector(-4.f, -41.f, 1.f) };
 	for (const FVector& Start : Starts)
 	{
 		if (ABurgutGuard* Guard = SpawnGuard({ Start, FVector(-8.f, 0.f, 1.f), FVector(-30.f, 0.f, 1.f) }))
@@ -1640,9 +1651,9 @@ void ABurgutGreybox::UpdateShiftChange(float DeltaSeconds)
 		}
 	}
 
-	// Kazarma eshigi (janubiy devor, y = -21.8..-19.8): eshik oldi va ichkaridagi dam olish joyi.
-	const FVector DoorM(-3.5f, -20.8f, 1.f);
-	const FVector RestM(1.5f, -20.8f, 1.f);
+	// Kazarma eshigi (janubiy devor, y = -44.5..-42.5): eshik oldi va ichkaridagi dahliz.
+	const FVector DoorM(-7.8f, -43.5f, 1.f);
+	const FVector RestM(-3.5f, -43.5f, 1.f);
 	const FVector DoorWorld = ToWorld(DoorM);
 
 	// Navbatdagi mos soqchi: tirik, patrulda, qo'zg'almas emas, juft patrulda emas, kazarmadan 60 m ichida.

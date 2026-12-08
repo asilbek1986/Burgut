@@ -418,7 +418,7 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 	const FLinearColor DoneColor(0.4f, 0.9f, 0.4f);
 	// 1. Kuzatuv kameralari: generator o'chirilsa yoki kamera navbatchisi zararsizlantirilsa o'chadi.
 	{
-		const FVector2D P = ToScreen(FVector2D(3.5f, 22.f));   // kamera xonasi
+		const FVector2D P = ToScreen(FVector2D(3.3f, 46.f));   // kamera xonasi
 		const bool bOff = !Base->AreCamerasActive();
 		const FLinearColor C = bOff ? DoneColor : TargetColor;
 		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);

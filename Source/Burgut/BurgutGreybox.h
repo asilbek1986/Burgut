@@ -65,9 +65,9 @@ public:
 	bool HasPassword() const { return bHasPassword; }
 	bool IsMissionComplete() const { return bMissionComplete; }
 
-	static FVector2D GetTerminalPosM() { return FVector2D(22.f, 9.f); }
+	static FVector2D GetTerminalPosM() { return FVector2D(24.f, 28.f); }
 	/** Server paroli: kazarmadagi ofitser stoli. */
-	static FVector2D GetPasswordPosM() { return FVector2D(4.5f, -27.f); }
+	static FVector2D GetPasswordPosM() { return FVector2D(6.5f, -56.5f); }
 	static FVector2D GetGeneratorPosM() { return FVector2D(1.f, 0.f); }
 
 	/** Nuqta yoritilganmi: projektor nuri yoki soqchi fonari ostida, to'siqsiz. Kunduzi doim true. */
