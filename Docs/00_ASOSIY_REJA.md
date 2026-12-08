@@ -1,0 +1,21 @@
+# Burgut - asosiy reja
+
+Asosiy ro'yxat (9-dekabrdan): Claude hujjati "Burgut - loyiha holati va audit"
+https://claude.ai/artifact/GWG4enBM7hJNMKjrrDTjQM
+
+03_TASK_TRACKER.md dagi B-raqamlar saqlanadi; navbat va holat asosiy hujjatda yuritiladi.
+Tartib: avval 1-missiya gameplay'i to'liq ishlaydi, keyin 3D va grafika. Vaqt: kuniga ~1 soat.
+
+Navbatdagi vazifalar:
+1. [x] B-004 GitHub'ga zaxira (commit 4383bc7)
+2. [ ] B-058 Radar vazifasini o'ynab sinash
+3. [ ] B-055 1-vazifa (kameralar) majburiymi - Asilbek qarori
+4. [ ] B-058 Kazarmadagi server paroli
+5. [ ] B-047 Maketni Norvegiya binolariga moslash
+6. [ ] B-048/B-079 Interyer collision
+7. [ ] B-018 Yangi agentlarni TeamSubsystem va AgentMind'ga ulash (BUG-001, 003, 009)
+8. [ ] B-001 C++ auditini yakunlash
+9. [ ] B-071 O'rmonda 60 FPS
+10. [ ] B-061 Missiyani boshidan oxirigacha sinash
+11. [ ] B-017 Birinchi 3D model: generator
+12. [ ] B-047 Binolar: tom, darvozalar, radar gumbazi
