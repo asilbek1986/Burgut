@@ -224,6 +224,9 @@ private:
 	void StartSelfShots();
 	void StartRadarTest();
 	void StartAgentTest();
+	void StartWallTest();
+	/** Sinov rejimi: qahramon shu yo'nalishda yuradi (nol - yurmaydi). */
+	FVector TestMoveDir = FVector::ZeroVector;
 	void TestTeleportHero(const FVector& WorldTarget, const FVector& LookAt);
 	void TestLog(const TCHAR* Step);
 	/** -BurgutRadarTest: E tugmasi bosib turilgandek. */

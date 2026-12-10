@@ -1,4 +1,5 @@
 #include "BurgutGreybox.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "BurgutText.h"
 
 #include "BurgutCharacter.h"
@@ -822,6 +823,12 @@ void ABurgutGreybox::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// Sinov rejimi: qahramonni berilgan yo'nalishda yurgizish.
+	if (!TestMoveDir.IsNearlyZero())
+	{
+		Hero->AddMovementInput(TestMoveDir, 1.f);
+	}
+
 	// Qahramon yorug'likdami - soqchilar ko'rish masofasi shunga bog'liq.
 	Hero->SetLit(IsPointLit(Hero->GetActorLocation(), Hero));
 
@@ -1113,6 +1120,13 @@ void ABurgutGreybox::StartSelfShots()
 	// O'yin "-BurgutShot" bilan ishga tushirilsa: tepalikdan va hovlidan skrinshot olib, o'zi yopiladi.
 	if (!FParse::Param(FCommandLine::Get(), TEXT("BurgutShot")))
 	{
+		return;
+	}
+
+	// -BurgutWallTest: qahramon har bir bino eshigi va devoriga yurgiziladi (natija: WALL_TEST).
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutWallTest")))
+	{
+		StartWallTest();
 		return;
 	}
 
@@ -2035,4 +2049,88 @@ void ABurgutGreybox::StartAgentTest()
 		});
 		At(6.f, []() { UE_LOG(LogTemp, Display, TEXT("AGENT_TEST yakun")); FPlatformMisc::RequestExit(false); });
 	}), 18.f, false);
+}
+
+// ---------------- Devor va eshiklar sinovi (-BurgutShot -BurgutWallTest -BurgutNoGuards) ----------------
+// Har bir holat: qahramon boshlang'ich nuqtaga qo'yiladi, 4 soniya yo'nalish bo'ylab yuradi.
+// Eshik: ichkariga kirishi kerak. Devor: devor oldida to'xtashi kerak (o'tib ketmasligi).
+
+void ABurgutGreybox::StartWallTest()
+{
+	// Baza har 0,05 s da tick qiladi; harakat kiritish har kadrda kerak.
+	SetActorTickInterval(0.f);
+
+	struct FCase { const TCHAR* Name; FVector2D StartM; FVector2D DirM; bool bDoor; FVector2D MinM; FVector2D MaxM; };
+	// MinM/MaxM - bino ichining chegarasi (greybox metrlari).
+	static const FCase Cases[] = {
+		{ TEXT("Kazarma eshigi"),        FVector2D(-11.f, -43.5f), FVector2D(1.f, 0.f),  true,  FVector2D(-6.15f, -58.5f), FVector2D(8.15f, -28.5f) },
+		{ TEXT("Kazarma g'arbiy devori"), FVector2D(1.f, -63.f),   FVector2D(0.f, 1.f),  false, FVector2D(-6.15f, -58.5f), FVector2D(8.15f, -28.5f) },
+		{ TEXT("Generator eshigi"),       FVector2D(-11.f, 0.f),   FVector2D(1.f, 0.f),  true,  FVector2D(-6.15f, -12.75f), FVector2D(8.15f, 12.75f) },
+		{ TEXT("Generator sharqiy devori"), FVector2D(1.f, 17.f),  FVector2D(0.f, -1.f), false, FVector2D(-6.15f, -12.75f), FVector2D(8.15f, 12.75f) },
+		{ TEXT("Kamera xonasi eshigi"),   FVector2D(-11.f, 43.5f), FVector2D(1.f, 0.f),  true,  FVector2D(-6.3f, 28.5f), FVector2D(8.15f, 58.5f) },
+		{ TEXT("Kamera xonasi sharqiy devori"), FVector2D(1.f, 63.f), FVector2D(0.f, -1.f), false, FVector2D(-6.3f, 28.5f), FVector2D(8.15f, 58.5f) },
+		{ TEXT("Bosh bino eshigi"),       FVector2D(17.f, 0.f),    FVector2D(1.f, 0.f),  true,  FVector2D(22.3f, -31.5f), FVector2D(41.3f, 31.5f) },
+		{ TEXT("Bosh bino shimoliy devori"), FVector2D(46.f, 10.f), FVector2D(-1.f, 0.f), false, FVector2D(22.3f, -31.5f), FVector2D(41.3f, 31.5f) },
+		{ TEXT("Garaj darvozasi"),        FVector2D(-41.f, -43.5f), FVector2D(1.f, 0.f), true,  FVector2D(-35.85f, -58.5f), FVector2D(-22.15f, -28.5f) },
+		{ TEXT("Ombor eshigi"),           FVector2D(-41.f, 44.f),  FVector2D(1.f, 0.f),  true,  FVector2D(-36.2f, 29.5f), FVector2D(-22.15f, 57.5f) },
+	};
+	const int32 Num = UE_ARRAY_COUNT(Cases);
+	const float Step = 6.f;
+	for (int32 i = 0; i < Num; ++i)
+	{
+		const float T0 = 18.f + i * Step;
+		FTimerHandle HStart;
+		GetWorldTimerManager().SetTimer(HStart, FTimerDelegate::CreateWeakLambda(this, [this, i]()
+		{
+			const FCase& C = Cases[i];
+			const FVector Start = ToWorld(FVector(C.StartM.X, C.StartM.Y, 0.f));
+			const FVector Toward = ToWorld(FVector(C.StartM.X + C.DirM.X * 10.f, C.StartM.Y + C.DirM.Y * 10.f, 0.f));
+			TestMoveDir = FVector::ZeroVector;
+			TestTeleportHero(FVector(Start.X, Start.Y, 0.f), Toward);
+		}), T0, false);
+		FTimerHandle HMove;
+		GetWorldTimerManager().SetTimer(HMove, FTimerDelegate::CreateWeakLambda(this, [this, i]()
+		{
+			const FCase& C = Cases[i];
+			const FVector A = ToWorld(FVector(C.StartM.X, C.StartM.Y, 0.f));
+			const FVector B = ToWorld(FVector(C.StartM.X + C.DirM.X, C.StartM.Y + C.DirM.Y, 0.f));
+			TestMoveDir = (B - A).GetSafeNormal2D();
+		}), T0 + 0.5f, false);
+		FTimerHandle HEnd;
+		GetWorldTimerManager().SetTimer(HEnd, FTimerDelegate::CreateWeakLambda(this, [this, i]()
+		{
+			const FCase& C = Cases[i];
+			TestMoveDir = FVector::ZeroVector;
+			const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+			if (!Hero)
+			{
+				return;
+			}
+			const FVector L = ToLocalMeters(Hero->GetActorLocation());
+			const bool bInside = L.X > C.MinM.X && L.X < C.MaxM.X && L.Y > C.MinM.Y && L.Y < C.MaxM.Y;
+			const float Moved = FVector2D::Distance(FVector2D(L.X, L.Y), C.StartM);
+			const bool bOk = C.bDoor ? bInside : !bInside;
+			UE_LOG(LogTemp, Display, TEXT("WALL_TEST %s | %s | joyi (x %.1f; y %.1f; z %.2f m), yurdi %.1f m, ichkarida=%d -> %s"),
+				C.Name, C.bDoor ? TEXT("eshik: kirishi kerak") : TEXT("devor: to'xtashi kerak"), L.X, L.Y, L.Z, Moved, bInside ? 1 : 0,
+				bOk ? TEXT("OK") : TEXT("XATO"));
+		}), T0 + 4.5f, false);
+	}
+	FTimerHandle HDiag;
+	GetWorldTimerManager().SetTimer(HDiag, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		const ACharacter* Hero = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+		if (Hero && !TestMoveDir.IsNearlyZero())
+		{
+			const double Dt = FApp::GetDeltaTime();
+			UE_LOG(LogTemp, Display, TEXT("WALL_TEST diag: tezlik %.0f sm/s, rejim %d, maxWalk %.0f, FPS %.1f"),
+				Hero->GetVelocity().Size2D(), (int32)Hero->GetCharacterMovement()->MovementMode.GetValue(), Hero->GetCharacterMovement()->MaxWalkSpeed, Dt > 0.0 ? 1.0 / Dt : 0.0);
+		}
+	}), 1.f, true, 18.f);
+
+	FTimerHandle HQuit;
+	GetWorldTimerManager().SetTimer(HQuit, FTimerDelegate::CreateWeakLambda(this, []()
+	{
+		UE_LOG(LogTemp, Display, TEXT("WALL_TEST yakun"));
+		FPlatformMisc::RequestExit(false);
+	}), 18.f + Num * Step + 1.f, false);
 }
