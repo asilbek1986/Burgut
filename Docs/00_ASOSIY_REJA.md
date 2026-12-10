@@ -8,10 +8,10 @@ Tartib: avval 1-missiya gameplay'i to'liq ishlaydi, keyin 3D va grafika. Vaqt: k
 
 Navbatdagi vazifalar:
 1. [x] B-004 GitHub'ga zaxira (commit 4383bc7)
-2. [ ] B-058 Radar vazifasini o'ynab sinash
+2. [x] B-058 Radar vazifasini o'ynab sinash (11-dek, avtomatik sinov -BurgutShot -BurgutRadarTest: hammasi ishladi)
 3. [x] B-055 1-vazifa: majburiy emas, server xonasida kamera (Cam_ServerRoom) - qaror 9-dek
 4. [x] B-058 Kazarmadagi server paroli + Cam_ServerRoom (288f3d7, o'ynab sinash kerak)
-5. [ ] B-047 Maketni Norvegiya binolariga moslash
+5. [x] B-047 Maketni Norvegiya binolariga moslash (a818003, o'ynab tekshirish kerak)
 6. [ ] B-048/B-079 Interyer collision
 7. [ ] B-018 Yangi agentlarni TeamSubsystem va AgentMind'ga ulash (BUG-001, 003, 009)
 8. [ ] B-001 C++ auditini yakunlash

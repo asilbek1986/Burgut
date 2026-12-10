@@ -632,6 +632,12 @@ void ABurgutGreybox::BeginPlay()
 		GetWorld()->SpawnActor<ABurgutSnow>(ABurgutSnow::StaticClass(), GetActorLocation(), FRotator::ZeroRotator, SnowParams);
 	}
 
+	// Sinov rejimi: -BurgutNoGuards - soqchisiz (mexanikani alohida tekshirish uchun).
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutNoGuards")))
+	{
+		bSpawnGuards = false;
+	}
+
 	if (bSpawnGuards)
 	{
 		bSpawningInitialGuards = true;
@@ -859,7 +865,7 @@ void ABurgutGreybox::UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero
 				Hero->ShowStatus(bFired ? BT(TEXT("O'q ovozi - radarni o'chirish uzildi")) : BT(TEXT("Paneldan uzoqlashdingiz - radarni o'chirish uzildi")), 3.f);
 			}
 			const APlayerController* RadarPC = Cast<APlayerController>(Hero->GetController());
-			if (bNearPanel && RadarPC && RadarPC->IsInputKeyDown(EKeys::E))
+			if (bNearPanel && RadarPC && (RadarPC->IsInputKeyDown(EKeys::E) || bTestHoldE))
 			{
 				RadarProgress += DeltaSeconds / FMath::Max(1.f, RadarSabotageSeconds);
 				if (RadarProgress >= 1.f)
@@ -1104,6 +1110,13 @@ void ABurgutGreybox::StartSelfShots()
 	// O'yin "-BurgutShot" bilan ishga tushirilsa: tepalikdan va hovlidan skrinshot olib, o'zi yopiladi.
 	if (!FParse::Param(FCommandLine::Get(), TEXT("BurgutShot")))
 	{
+		return;
+	}
+
+	// -BurgutRadarTest: radar vazifasini avtomatik o'ynab sinash (natija jurnalda: RADAR_TEST).
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutRadarTest")))
+	{
+		StartRadarTest();
 		return;
 	}
 
@@ -1804,4 +1817,104 @@ void ABurgutGreybox::ApplyCheckpoint(const FBurgutCheckpoint& Checkpoint)
 			}
 		}
 	}
+}
+
+// ---------------- Radar vazifasini avtomatik sinash (-BurgutShot -BurgutRadarTest) ----------------
+// Ketma-ketlik: kodlar olingan holat -> radar ishlab turganda evakuatsiya (vertolyot chaqirilmasligi kerak) ->
+// radar paneli: E bosib turish -> uzoqlashish (uzilishi kerak) -> qaytib, 10 s oxirigacha -> evakuatsiya (chaqirilishi kerak).
+
+void ABurgutGreybox::TestTeleportHero(const FVector& WorldTarget, const FVector& LookAt)
+{
+	ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Hero)
+	{
+		return;
+	}
+	// Z berilgan bo'lsa (masalan, radar paneli - tepasida baraban halqasi bor), yer nuri ishlatilmaydi.
+	const FVector Ground = WorldTarget.Z != 0.f ? WorldTarget : ToWorld(GroundLocalM(WorldTarget.X / 100.f, WorldTarget.Y / 100.f, 1.f));
+	Hero->SetActorLocation(Ground, false, nullptr, ETeleportType::TeleportPhysics);
+	const FRotator Face = (LookAt - Ground).GetSafeNormal2D().Rotation();
+	Hero->SetActorRotation(Face);
+	if (AController* C = Hero->GetController())
+	{
+		C->SetControlRotation(FRotator(-5.f, Face.Yaw, 0.f));
+	}
+}
+
+void ABurgutGreybox::TestLog(const TCHAR* Step)
+{
+	ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	const ABurgutRadar* R = Radar.Get();
+	const float PanelDist = (Hero && R) ? FVector::Dist2D(Hero->GetActorLocation(), R->GetPanelWorldLocation()) / 100.f : -1.f;
+	const float EvacDist = Hero ? GetEvacDistanceM(Hero->GetActorLocation()) : -1.f;
+	int32 Alerted = 0;
+	for (TActorIterator<ABurgutGuard> It(GetWorld()); It; ++It)
+	{
+		if (It->GetGuardState() == EBurgutGuardState::Alert)
+		{
+			++Alerted;
+		}
+	}
+	const float DZ = (Hero && R) ? (Hero->GetActorLocation().Z - R->GetPanelWorldLocation().Z) / 100.f : 0.f;
+	UE_LOG(LogTemp, Display, TEXT("RADAR_TEST %s | radar=%s progress=%.2f nearPanel=%d panelDist=%.1fm dz=%.2fm | evacDist=%.1fm evacCalled=%d evacTimer=%.1f | codes=%d dead=%d alertGuards=%d"),
+		Step, (R && R->IsDisabled()) ? TEXT("OCHIQ") : TEXT("ISHLAYAPTI"), RadarProgress,
+		(Hero && IsHeroNearRadarPanel(Hero)) ? 1 : 0, PanelDist, DZ, EvacDist, bEvacCalled ? 1 : 0, EvacTimer,
+		bHasCodes ? 1 : 0, (Hero && Hero->IsDead()) ? 1 : 0, Alerted);
+	if (Hero && Hero->IsDead())
+	{
+		UE_LOG(LogTemp, Display, TEXT("RADAR_TEST qahramon halok bo'ldi - sinov to'xtatildi"));
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+void ABurgutGreybox::StartRadarTest()
+{
+	// BeginPlay'da radar hali topilmagan bo'lishi mumkin - o'zimiz qidiramiz.
+	if (!Radar.IsValid())
+	{
+		for (TActorIterator<ABurgutRadar> It(GetWorld()); It; ++It)
+		{
+			Radar = *It;
+			break;
+		}
+	}
+	const ABurgutRadar* R = Radar.Get();
+	if (!R)
+	{
+		UE_LOG(LogTemp, Display, TEXT("RADAR_TEST XATO: darajada radar posti topilmadi"));
+		FPlatformMisc::RequestExit(false);
+		return;
+	}
+	bHasCodes = true;
+	bHasPassword = true;
+
+	const FVector Panel = R->GetPanelWorldLocation();
+	const FVector ToBase = (GetActorLocation() - Panel).GetSafeNormal2D();
+	const FVector AtPanel = Panel + ToBase * 110.f - FVector(0.f, 0.f, 40.f);
+	const FVector Away = FVector(Panel.X, Panel.Y, 0.f) + ToBase * 600.f;
+	const FVector Evac = GetEvacWorldLocation();
+	const FVector AtEvac = FVector(Evac.X + 1000.f, Evac.Y, 0.f);
+
+	auto At = [this](float T, TFunction<void()> Fn)
+	{
+		// Taymerlar o'yin instansiyasida yashaydi: qahramon o'lib daraja qayta yuklansa, eski bazaga murojaat qilmasin.
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [Fn]() { Fn(); }), T, false);
+	};
+
+	At(18.f, [this, AtEvac, Evac]() { TestTeleportHero(AtEvac, Evac); TestLog(TEXT("1 evakuatsiyada, radar ishlayapti")); });
+	At(21.f, [this]() { TestLog(TEXT("2 kutilgan: vertolyot CHAQIRILMAGAN")); });
+	At(22.f, [this, AtPanel, Panel]() { TestTeleportHero(AtPanel, Panel); TestLog(TEXT("3 radar paneli yonida")); });
+	At(24.f, []() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("RadarTest_1_Panel.png"), false, false); });
+	At(25.f, [this]() { bTestHoldE = true; TestLog(TEXT("4 E bosildi")); });
+	At(29.f, [this, Away, Panel]() { TestLog(TEXT("5 4 soniyadan keyin")); TestTeleportHero(Away, Panel); });
+	At(30.f, [this]() { TestLog(TEXT("6 uzoqlashdi - kutilgan: progress=0")); });
+	At(31.f, [this, AtPanel, Panel]() { TestTeleportHero(AtPanel, Panel); TestLog(TEXT("7 qaytdi, E bosib turibdi")); });
+	At(36.f, [this]() { TestLog(TEXT("8 5 soniya")); });
+	At(42.5f, [this]() { bTestHoldE = false; TestLog(TEXT("9 11,5 soniyadan keyin - kutilgan: radar OCHIQ")); });
+	At(44.f, []() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("RadarTest_2_Ochdi.png"), false, false); });
+	At(46.f, [this, AtEvac, Evac]() { TestTeleportHero(AtEvac, Evac); TestLog(TEXT("10 evakuatsiyaga qaytdi")); });
+	At(48.f, [this]() { TestLog(TEXT("11 kutilgan: vertolyot CHAQIRILDI")); });
+	At(49.f, []() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("RadarTest_3_Evakuatsiya.png"), false, false); });
+	At(52.f, [this]() { TestLog(TEXT("12 yakun")); FPlatformMisc::RequestExit(false); });
 }

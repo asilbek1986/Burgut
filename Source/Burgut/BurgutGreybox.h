@@ -222,6 +222,11 @@ private:
 	void AddProjector(const TCHAR* Name, const FVector& PosM, float YawDeg, float PitchDeg, bool bSweep);
 	void ApplyEnvironment();
 	void StartSelfShots();
+	void StartRadarTest();
+	void TestTeleportHero(const FVector& WorldTarget, const FVector& LookAt);
+	void TestLog(const TCHAR* Step);
+	/** -BurgutRadarTest: E tugmasi bosib turilgandek. */
+	bool bTestHoldE = false;
 	void SetGeneratorOn(bool bOn, bool bNotifyGuards = true);
 	bool IsHeroNear(const ABurgutCharacter* Hero, const FVector2D& PosM, float RadiusM) const;
 	ABurgutGuard* SpawnGuard(const TArray<FVector>& PointsM);
