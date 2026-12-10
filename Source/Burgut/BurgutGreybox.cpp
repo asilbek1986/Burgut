@@ -9,6 +9,9 @@
 #include "BurgutSound.h"
 #include "BurgutSnow.h"
 #include "BurgutRadar.h"
+#include "BurgutForest.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "BurgutAgentRoles.h"
 #include "BurgutAgentMind.h"
 #include "BurgutTeamSubsystem.h"
@@ -803,6 +806,14 @@ void ABurgutGreybox::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// Sinov rejimi: kadr vaqtlarini yig'ish.
+	if (bFpsSampling)
+	{
+		FpsAccum += FApp::GetDeltaTime();
+		FpsWorst = FMath::Max(FpsWorst, FApp::GetDeltaTime());
+		++FpsFrames;
+	}
+
 	// Minoradagi projektorlar sekin u yoqdan-bu yoqqa aylanadi (+-35 gradus).
 	SweepTime += DeltaSeconds;
 	for (int32 i = 0; i < Projectors.Num(); ++i)
@@ -1120,6 +1131,13 @@ void ABurgutGreybox::StartSelfShots()
 	// O'yin "-BurgutShot" bilan ishga tushirilsa: tepalikdan va hovlidan skrinshot olib, o'zi yopiladi.
 	if (!FParse::Param(FCommandLine::Get(), TEXT("BurgutShot")))
 	{
+		return;
+	}
+
+	// -BurgutFpsTest: o'rmonda FPS o'lchash va sozlamalarni birma-bir sinash (natija: FPS_TEST).
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutFpsTest")))
+	{
+		StartFpsTest();
 		return;
 	}
 
@@ -2133,4 +2151,176 @@ void ABurgutGreybox::StartWallTest()
 		UE_LOG(LogTemp, Display, TEXT("WALL_TEST yakun"));
 		FPlatformMisc::RequestExit(false);
 	}), 18.f + Num * Step + 1.f, false);
+}
+
+// ---------------- O'rmon FPS sinovi (-BurgutShot -BurgutFpsTest -BurgutNoGuards) ----------------
+// Bitta zich o'rmon nuqtasida har bir sozlama uchun 4 tomonga 2 soniyadan qarab, o'rtacha va eng yomon kadrni yozadi.
+// Har bir sozlama alohida sinaladi (oldingisi qaytariladi), oxirida hammasi birga.
+
+namespace BurgutFpsTest
+{
+	struct FConfig { const TCHAR* Name; int32 Id; };
+	static const FConfig Configs[] = {
+		{ TEXT("0 hozirgi holat"), 0 },
+		{ TEXT("1 shamol tebranishi o'chiq"), 1 },
+		{ TEXT("2 o'rta daraxtlar soyasiz"), 2 },
+		{ TEXT("3 hamma daraxtlar soyasiz (o'lchov uchun)"), 3 },
+		{ TEXT("4 foliage LOD 0,5 (sodda LOD ertaroq)"), 4 },
+		{ TEXT("5 o'rta 150 m, nihol 60 m"), 5 },
+		{ TEXT("6 virtual soyalar o'chiq (CSM)"), 6 },
+		{ TEXT("7 Lumen o'chiq"), 7 },
+		{ TEXT("8 ekran 80% (TSR bilan)"), 8 },
+		{ TEXT("9 birga: 1+2+4+5"), 9 },
+		{ TEXT("10 shamol faqat 15 m gacha"), 10 },
+		{ TEXT("11 shamol faqat 25 m gacha"), 11 },
+		{ TEXT("12 shamol 15 m + foliage LOD 0,7"), 12 },
+		{ TEXT("13 shamol bor, soya keshi qotirilgan (Static)"), 13 },
+		{ TEXT("14 shamol bor, VSM WPO invalidatsiyasi 15 m gacha"), 14 },
+		{ TEXT("15 13 + foliage LOD 0,7"), 15 },
+	};
+
+	static void SetCVar(const TCHAR* Name, const TCHAR* Value)
+	{
+		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			V->Set(Value, ECVF_SetByCode);
+		}
+	}
+}
+
+void ABurgutGreybox::ApplyFpsConfig(int32 Id, bool bOn)
+{
+	using namespace BurgutFpsTest;
+	TArray<UHierarchicalInstancedStaticMeshComponent*> Trees;
+	for (TActorIterator<ABurgutForest> It(GetWorld()); It; ++It)
+	{
+		TInlineComponentArray<UHierarchicalInstancedStaticMeshComponent*> Comps(*It);
+		Trees.Append(Comps);
+	}
+	auto IsMid = [](const UHierarchicalInstancedStaticMeshComponent* C) { return C->InstanceEndCullDistance > 15000 && C->InstanceEndCullDistance < 40000; };
+	auto IsSmall = [](const UHierarchicalInstancedStaticMeshComponent* C) { return C->InstanceEndCullDistance <= 15000; };
+	auto IsBig = [](const UHierarchicalInstancedStaticMeshComponent* C) { return C->InstanceEndCullDistance >= 40000; };
+
+	switch (Id)
+	{
+	case 1:
+		for (auto* C : Trees) { C->WorldPositionOffsetDisableDistance = bOn ? 1 : 6000; C->MarkRenderStateDirty(); }
+		break;
+	case 2:
+		for (auto* C : Trees) { if (IsMid(C)) { C->SetCastShadow(!bOn); } }
+		break;
+	case 3:
+		for (auto* C : Trees) { if (!IsSmall(C)) { C->SetCastShadow(!bOn); } }
+		break;
+	case 4:
+		SetCVar(TEXT("foliage.LODDistanceScale"), bOn ? TEXT("0.5") : TEXT("1.0"));
+		break;
+	case 5:
+		for (auto* C : Trees)
+		{
+			if (IsMid(C)) { C->SetCullDistances(bOn ? 12000 : 20000, bOn ? 15000 : 25000); }
+			else if (IsSmall(C)) { C->SetCullDistances(bOn ? 4800 : 7200, bOn ? 6000 : 9000); }
+		}
+		break;
+	case 6:
+		SetCVar(TEXT("r.Shadow.Virtual.Enable"), bOn ? TEXT("0") : TEXT("1"));
+		break;
+	case 7:
+		SetCVar(TEXT("r.DynamicGlobalIlluminationMethod"), bOn ? TEXT("0") : TEXT("1"));
+		break;
+	case 8:
+		SetCVar(TEXT("r.ScreenPercentage"), bOn ? TEXT("80") : TEXT("100"));
+		break;
+	case 9:
+		ApplyFpsConfig(1, bOn); ApplyFpsConfig(2, bOn); ApplyFpsConfig(4, bOn); ApplyFpsConfig(5, bOn);
+		break;
+	case 10:
+	case 11:
+		for (auto* C : Trees) { C->WorldPositionOffsetDisableDistance = bOn ? (Id == 10 ? 1500 : 2500) : 6000; C->MarkRenderStateDirty(); }
+		break;
+	case 13:
+		for (auto* C : Trees) { C->ShadowCacheInvalidationBehavior = bOn ? EShadowCacheInvalidationBehavior::Static : EShadowCacheInvalidationBehavior::Auto; C->MarkRenderStateDirty(); }
+		break;
+	case 14:
+		SetCVar(TEXT("r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange"), bOn ? TEXT("1500") : TEXT("-1"));
+		break;
+	case 15:
+		ApplyFpsConfig(13, bOn);
+		SetCVar(TEXT("foliage.LODDistanceScale"), bOn ? TEXT("0.7") : TEXT("1.0"));
+		break;
+	case 12:
+		ApplyFpsConfig(10, bOn);
+		SetCVar(TEXT("foliage.LODDistanceScale"), bOn ? TEXT("0.7") : TEXT("1.0"));
+		break;
+	default:
+		break;
+	}
+	(void)IsBig;
+}
+
+void ABurgutGreybox::StartFpsTest()
+{
+	using namespace BurgutFpsTest;
+	SetActorTickInterval(0.f);
+
+	// Zich o'rmon: evakuatsiya yo'li bo'yida (dunyo metrlari), yo'ldan 20 m chetda.
+	const FVector ForestM(10.f + 20.f, 280.f - 10.f, 0.f);
+	const int32 Num = UE_ARRAY_COUNT(Configs);
+	const float PerConfig = 11.f;
+	const float T0 = 20.f;
+
+	auto At = [this](float T, TFunction<void()> Fn)
+	{
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [Fn]() { Fn(); }), T, false);
+	};
+
+	At(T0 - 2.f, [this, ForestM]()
+	{
+		TestTeleportHero(FVector(ForestM.X * 100.f, ForestM.Y * 100.f, 0.f), FVector(ForestM.X * 100.f + 1000.f, ForestM.Y * 100.f, 0.f));
+		const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+		UE_LOG(LogTemp, Display, TEXT("FPS_TEST nuqta: dunyo (%.0f; %.0f) m, qahramon z=%.1f m"), ForestM.X, ForestM.Y, Hero ? Hero->GetActorLocation().Z / 100.f : 0.f);
+	});
+
+	// -BurgutFpsFrom=N: faqat 0 (taqqoslash uchun) va N dan boshlab sinaladi.
+	int32 From = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("BurgutFpsFrom="), From);
+	TArray<int32> Order;
+	for (int32 c = 0; c < Num; ++c)
+	{
+		if (c == 0 || c >= From)
+		{
+			Order.Add(c);
+		}
+	}
+	for (int32 k = 0; k < Order.Num(); ++k)
+	{
+		const int32 c = Order[k];
+		const float TC = T0 + k * PerConfig;
+		At(TC, [this, c]() { ApplyFpsConfig(Configs[c].Id, true); });
+		for (int32 d = 0; d < 4; ++d)
+		{
+			const float TD = TC + 1.5f + d * 2.3f;
+			At(TD, [this, d]()
+			{
+				if (APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0))
+				{
+					if (AController* C = Hero->GetController())
+					{
+						C->SetControlRotation(FRotator(-3.f, 90.f * d, 0.f));
+					}
+				}
+			});
+			At(TD + 0.3f, [this]() { FpsAccum = 0.0; FpsFrames = 0; FpsWorst = 0.0; bFpsSampling = true; });
+			At(TD + 2.2f, [this, c, d]()
+			{
+				bFpsSampling = false;
+				const double Avg = FpsFrames > 0 ? FpsAccum / FpsFrames : 0.0;
+				UE_LOG(LogTemp, Display, TEXT("FPS_TEST %s | tomon %d | o'rtacha %.1f FPS (%.1f ms), eng yomon kadr %.1f ms"),
+					Configs[c].Name, d, Avg > 0.0 ? 1.0 / Avg : 0.0, Avg * 1000.0, FpsWorst * 1000.0);
+			});
+		}
+		At(TC + PerConfig - 0.3f, [this, c]() { if (Configs[c].Id != 9) { ApplyFpsConfig(Configs[c].Id, false); } });
+	}
+	At(T0 + Order.Num() * PerConfig + 1.f, []() { UE_LOG(LogTemp, Display, TEXT("FPS_TEST yakun")); FPlatformMisc::RequestExit(false); });
 }

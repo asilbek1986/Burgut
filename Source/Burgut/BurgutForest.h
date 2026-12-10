@@ -25,6 +25,7 @@ public:
 	ABurgutForest();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
 
 	/** O'rmonni qayta ekish uchun tasodif urug'i (boshqa son - boshqacha o'rmon). */
 	UPROPERTY(EditAnywhere, Category = "Burgut|O'rmon")

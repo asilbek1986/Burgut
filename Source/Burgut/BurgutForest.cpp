@@ -119,6 +119,9 @@ UHierarchicalInstancedStaticMeshComponent* ABurgutForest::MakeHism(UStaticMesh* 
 	Comp->SetCastShadow(Kind != Small);
 	Comp->bAffectDistanceFieldLighting = false;   // 20 mingdan ortiq daraxt uchun xotira tejaladi
 	Comp->WorldPositionOffsetDisableDistance = FMath::RoundToInt(WindSwayDistanceM * 100.f);
+	// Shamolda tebranayotgan daraxt virtual soya keshini har kadrda buzadi (o'rmonda ~45 FPS).
+	// Soya keshi qotiriladi: daraxtlar tebranadi, soyasi joyida turadi (tunda sezilmaydi). O'lchov 11-dek: 45 -> 62 FPS.
+	Comp->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
 
 	if (Kind == Big)
 	{
@@ -133,6 +136,22 @@ UHierarchicalInstancedStaticMeshComponent* ABurgutForest::MakeHism(UStaticMesh* 
 	}
 	Comp->RegisterComponent();
 	return Comp;
+}
+
+void ABurgutForest::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Darajada saqlangan daraxtlarga ham (OnConstruction qayta ishlamasa) soya keshi sozlamasi.
+	TInlineComponentArray<UHierarchicalInstancedStaticMeshComponent*> Comps(this);
+	for (UHierarchicalInstancedStaticMeshComponent* Comp : Comps)
+	{
+		if (Comp->ShadowCacheInvalidationBehavior != EShadowCacheInvalidationBehavior::Static)
+		{
+			Comp->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
+			Comp->MarkRenderStateDirty();
+		}
+	}
 }
 
 void ABurgutForest::OnConstruction(const FTransform& Transform)

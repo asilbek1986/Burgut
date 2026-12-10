@@ -203,6 +203,11 @@ void ABurgutGuard::BeginPlay()
 			// Manny yashirin, lekin suyaklari har kadrda yangilanadi (Swat Guy undan poza oladi).
 			GetMesh()->SetVisibility(false, false);
 			GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+			// Unumdorlik (11-dek): uzoqdagi soqchilar animatsiyasi kamroq yangilanadi (URO),
+			// Swat Guy pozasini ko'chirish (runtime retarget) faqat u ekranda ko'ringanda ishlaydi.
+			GetMesh()->bEnableUpdateRateOptimizations = true;
+			Outfit->bEnableUpdateRateOptimizations = true;
+			Outfit->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		}
 		else
 		{

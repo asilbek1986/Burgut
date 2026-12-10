@@ -225,6 +225,12 @@ private:
 	void StartRadarTest();
 	void StartAgentTest();
 	void StartWallTest();
+	void StartFpsTest();
+	void ApplyFpsConfig(int32 Id, bool bOn);
+	bool bFpsSampling = false;
+	double FpsAccum = 0.0;
+	double FpsWorst = 0.0;
+	int32 FpsFrames = 0;
 	/** Sinov rejimi: qahramon shu yo'nalishda yuradi (nol - yurmaydi). */
 	FVector TestMoveDir = FVector::ZeroVector;
 	void TestTeleportHero(const FVector& WorldTarget, const FVector& LookAt);
