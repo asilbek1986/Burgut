@@ -76,6 +76,14 @@ public:
 
 	void RecordMoveOutcome(bool bSucceeded);
 
+	/** Tashqaridan kelgan xavf (shovqin, ratsiya): xotiraga yoziladi. */
+	UFUNCTION(BlueprintCallable, Category = "Burgut|Memory")
+	void ReportThreat(FVector Location);
+
+	/** Oxirgi ko'rilgan dushman (o'yinchi, eski dushman yoki agent). */
+	UFUNCTION(BlueprintPure, Category = "Burgut|Perception")
+	AActor* GetLastSeenTarget() const { return LastSeenTarget.Get(); }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -86,6 +94,7 @@ private:
 	void UpdateDecision(ABurgutAgent& Agent, double Now);
 
 	FTimerHandle MindTimer;
+	TWeakObjectPtr<AActor> LastSeenTarget;
 	FVector LastThreatLocation = FVector::ZeroVector;
 	double LastThreatTime = -1.0;
 	double LastSpeechTime = -10.0;

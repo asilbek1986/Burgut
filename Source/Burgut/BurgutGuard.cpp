@@ -151,9 +151,31 @@ ABurgutGuard::ABurgutGuard()
 	Move->MaxWalkSpeed = PatrolSpeed;
 }
 
+bool ABurgutGuard::IsTeamMemberAlive() const
+{
+	return State != EBurgutGuardState::Dead;
+}
+
+void ABurgutGuard::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (UBurgutTeamSubsystem* TeamSys = World->GetSubsystem<UBurgutTeamSubsystem>())
+		{
+			TeamSys->UnregisterMember(this);
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void ABurgutGuard::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (UBurgutTeamSubsystem* TeamSys = GetWorld()->GetSubsystem<UBurgutTeamSubsystem>())
+	{
+		TeamSys->RegisterMember(this);
+	}
 
 	if (Body)
 	{

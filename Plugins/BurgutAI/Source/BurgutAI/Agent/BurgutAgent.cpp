@@ -2,6 +2,8 @@
 
 #include "BurgutAgentMind.h"
 #include "BurgutHealthComponent.h"
+#include "BurgutTeamSubsystem.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Navigation/PathFollowingComponent.h"
 
@@ -178,6 +180,49 @@ void ABurgutAgent::BeginPlay()
 	HealthComponent->InitHealth(MaxHealth);
 	HealthComponent->OnDied.AddDynamic(this, &ABurgutAgent::HandleDeath);
 	Super::BeginPlay();
+	if (HasAuthority())
+	{
+		if (UBurgutTeamSubsystem* TeamSys = GetWorld()->GetSubsystem<UBurgutTeamSubsystem>())
+		{
+			TeamSys->RegisterMember(this);
+		}
+	}
+}
+
+void ABurgutAgent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (UBurgutTeamSubsystem* TeamSys = World->GetSubsystem<UBurgutTeamSubsystem>())
+		{
+			TeamSys->UnregisterMember(this);
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ABurgutAgent::OnTeamNoise(const FVector& Location, EBurgutNoiseType Type)
+{
+	// Betaraf agent va o'z jamoasining qadam tovushi xavf emas; o'q, portlash va jasad - xavf.
+	if (Team == EBurgutTeam::Neutral || !Mind || (Type == EBurgutNoiseType::Footstep && Team == EBurgutTeam::Heroes))
+	{
+		return;
+	}
+	Mind->ReportThreat(Location);
+}
+
+void ABurgutAgent::OnTeamAlert(const FVector& Location)
+{
+	if (Team != EBurgutTeam::Neutral && Mind)
+	{
+		Mind->ReportThreat(Location);
+	}
+}
+
+bool ABurgutAgent::GetLastThreatLocation(FVector& OutLocation) const
+{
+	float Age = 0.f;
+	return Mind && Mind->GetLastThreat(OutLocation, Age);
 }
 
 float ABurgutAgent::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,

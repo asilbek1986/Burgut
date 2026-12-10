@@ -2,6 +2,7 @@
 
 #include "BurgutAgent.h"
 #include "BurgutHealthComponent.h"
+#include "BurgutTeamSubsystem.h"
 #include "CollisionQueryParams.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -82,6 +83,15 @@ bool UBurgutAgentMind::PlayMoodLine()
 	return true;
 }
 
+void UBurgutAgentMind::ReportThreat(FVector Location)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		LastThreatLocation = Location;
+		LastThreatTime = World->GetTimeSeconds();
+	}
+}
+
 void UBurgutAgentMind::RecordMoveOutcome(bool bSucceeded)
 {
 	MovementConfidence = FMath::Lerp(MovementConfidence, bSucceeded ? 1.f : 0.f, 0.2f);
@@ -145,13 +155,14 @@ void UBurgutAgentMind::ScanForThreat(const ABurgutAgent& Agent)
 	World->OverlapMultiByObjectType(NearbyPawns, Eyes, FQuat::Identity, Objects,
 		FCollisionShape::MakeSphere(SightRange), QueryParams);
 
-	const ABurgutAgent* NearestVisible = nullptr;
+	// Nishon: har qanday dushman jamoadagi pawn - yangi agent, eski dushman (ABurgutEnemyBase) yoki o'yinchi qahramoni.
+	const AActor* NearestVisible = nullptr;
 	double NearestDistanceSquared = FMath::Square(static_cast<double>(SightRange));
 	for (const FOverlapResult& Overlap : NearbyPawns)
 	{
-		const ABurgutAgent* Candidate = Cast<ABurgutAgent>(Overlap.GetActor());
-		if (!IsValid(Candidate) || !Candidate->IsAgentAlive() ||
-			Candidate->Team == EBurgutTeam::Neutral || Candidate->Team == Agent.Team)
+		const AActor* Candidate = Overlap.GetActor();
+		if (!IsValid(Candidate) || Candidate == &Agent || !UBurgutTeamSubsystem::IsActorAlive(Candidate) ||
+			!UBurgutTeamSubsystem::AreHostile(&Agent, Candidate))
 		{
 			continue;
 		}
@@ -180,6 +191,7 @@ void UBurgutAgentMind::ScanForThreat(const ABurgutAgent& Agent)
 	{
 		LastThreatLocation = NearestVisible->GetActorLocation();
 		LastThreatTime = World->GetTimeSeconds();
+		LastSeenTarget = const_cast<AActor*>(NearestVisible);
 	}
 }
 

@@ -8,6 +8,9 @@
 #include "BurgutSound.h"
 #include "BurgutSnow.h"
 #include "BurgutRadar.h"
+#include "BurgutAgentRoles.h"
+#include "BurgutAgentMind.h"
+#include "BurgutTeamSubsystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -1113,6 +1116,13 @@ void ABurgutGreybox::StartSelfShots()
 		return;
 	}
 
+	// -BurgutAgentTest: yangi agentlar jamoa tizimiga va AgentMind'ga ulanganini sinash (natija: AGENT_TEST).
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutAgentTest")))
+	{
+		StartAgentTest();
+		return;
+	}
+
 	// -BurgutRadarTest: radar vazifasini avtomatik o'ynab sinash (natija jurnalda: RADAR_TEST).
 	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutRadarTest")))
 	{
@@ -1917,4 +1927,112 @@ void ABurgutGreybox::StartRadarTest()
 	At(48.f, [this]() { TestLog(TEXT("11 kutilgan: vertolyot CHAQIRILDI")); });
 	At(49.f, []() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("RadarTest_3_Evakuatsiya.png"), false, false); });
 	At(52.f, [this]() { TestLog(TEXT("12 yakun")); FPlatformMisc::RequestExit(false); });
+}
+
+// ---------------- Yangi agentlar sinovi (-BurgutShot -BurgutAgentTest -BurgutNoGuards) ----------------
+// 1) Dushman agent o'yinchi qahramonini ko'radimi (AgentMind endi har qanday dushman pawnni ko'radi).
+// 2) Agent jamoa ro'yxatida bormi (TeamSubsystem). 3) O'q ovozini eshitadimi. 4) Ratsiya trevogasi faqat o'z jamoasiga boradimi.
+
+static void AgentTestLog(const TCHAR* Step, const ABurgutAgent* A, const FVector& Expect = FVector::ZeroVector)
+{
+	if (!A)
+	{
+		UE_LOG(LogTemp, Display, TEXT("AGENT_TEST %s | agent yo'q"), Step);
+		return;
+	}
+	FVector Loc = FVector::ZeroVector;
+	float Age = -1.f;
+	const bool bThreat = A->Mind && A->Mind->GetLastThreat(Loc, Age);
+	const AActor* Seen = A->Mind ? A->Mind->GetLastSeenTarget() : nullptr;
+	const float ErrM = (bThreat && !Expect.IsZero()) ? FVector::Dist(Loc, Expect) / 100.f : -1.f;
+	UE_LOG(LogTemp, Display, TEXT("AGENT_TEST %s | %s jamoa=%d xavf=%d (%.1f s oldin, kutilgan joydan %.1f m) ko'rgani=%s"),
+		Step, *A->GetName(), (int32)A->Team, bThreat ? 1 : 0, Age, ErrM, Seen ? *Seen->GetName() : TEXT("-"));
+}
+
+void ABurgutGreybox::StartAgentTest()
+{
+	// Tekis joy kerak: qahramon bazaning janubiy hovlisiga (x -14; y -15), sharqqa qarab ko'chiriladi.
+	FTimerHandle H0;
+	GetWorldTimerManager().SetTimer(H0, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		const FVector Yard = ToWorld(FVector(-14.f, -15.f, 0.f));
+		const FVector East = ToWorld(FVector(-14.f, 20.f, 0.f));
+		TestTeleportHero(FVector(Yard.X, Yard.Y, 0.f), East);
+	}), 16.f, false);
+
+	FTimerHandle H;
+	GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+		UBurgutTeamSubsystem* TeamSys = GetWorld()->GetSubsystem<UBurgutTeamSubsystem>();
+		if (!Hero || !TeamSys)
+		{
+			UE_LOG(LogTemp, Display, TEXT("AGENT_TEST XATO: qahramon yoki TeamSubsystem yo'q"));
+			FPlatformMisc::RequestExit(false);
+			return;
+		}
+		const int32 Before = TeamSys->GetAliveMemberCount();
+		const FVector HeroLoc = Hero->GetActorLocation();
+		const FVector Fwd = Hero->GetActorForwardVector().GetSafeNormal2D();
+		const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		auto Spawn = [&](UClass* Cls, const FVector& Loc, const FVector& LookAt) -> ABurgutAgent*
+		{
+			return GetWorld()->SpawnActor<ABurgutAgent>(Cls, Loc + FVector(0.f, 0.f, 50.f), (LookAt - Loc).GetSafeNormal2D().Rotation(), P);
+		};
+		// A: qahramon oldida 8 m, unga qarab turadi.  B: ittifoqchi, qahramon yonida.
+		// C va D: 30 m chetda, qahramonga orqa o'girgan (ko'rmaydi).
+		ABurgutAgent* A = Spawn(ABurgutAgentEnemyBase::StaticClass(), HeroLoc + Fwd * 800.f, HeroLoc);
+		ABurgutAgent* B = Spawn(ABurgutAllyBase::StaticClass(), HeroLoc - Right * 250.f, HeroLoc + Fwd * 1000.f);
+		ABurgutAgent* C = Spawn(ABurgutAgentEnemyBase::StaticClass(), HeroLoc + Right * 2000.f, HeroLoc + Right * 6000.f);
+		ABurgutAgent* D = Spawn(ABurgutAgentEnemyBase::StaticClass(), HeroLoc - Right * 2000.f, HeroLoc - Right * 6000.f);
+		UE_LOG(LogTemp, Display, TEXT("AGENT_TEST 0 jamoa ro'yxati: oldin=%d, 4 agentdan keyin=%d (kutilgan: +4)"), Before, TeamSys->GetAliveMemberCount());
+
+		TWeakObjectPtr<ABurgutAgent> WA(A), WB(B), WC(C), WD(D);
+		auto At = [this](float T, TFunction<void()> Fn)
+		{
+			FTimerHandle T2;
+			GetWorldTimerManager().SetTimer(T2, FTimerDelegate::CreateWeakLambda(this, [Fn]() { Fn(); }), T, false);
+		};
+		At(2.f, [this, WA, WB, WC, WD]()
+		{
+			if (WA.IsValid() && WB.IsValid() && WD.IsValid())
+			{
+				FVector BE; FRotator BR; WB->GetActorEyesViewPoint(BE, BR);
+				FVector AE; FRotator AR; WA->GetActorEyesViewPoint(AE, AR);
+				FHitResult Hit;
+				FCollisionQueryParams QP(SCENE_QUERY_STAT(AgentTest), false, WB.Get());
+				const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Hit, BE, AE, ECC_Visibility, QP) && Hit.GetActor() != WA.Get();
+				const float Dot = FVector::DotProduct(BR.Vector(), (AE - BE).GetSafeNormal());
+				UE_LOG(LogTemp, Display, TEXT("AGENT_TEST diag: B->A %.1f m, burchak cos=%.2f, to'siq=%s; A->D %.1f m; B z=%.0f A z=%.0f D z=%.0f"),
+					FVector::Dist(BE, AE) / 100.f, Dot, bBlocked ? (Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("?")) : TEXT("yo'q"),
+					FVector::Dist(WA->GetActorLocation(), WD->GetActorLocation()) / 100.f, WB->GetActorLocation().Z, WA->GetActorLocation().Z, WD->GetActorLocation().Z);
+			}
+			AgentTestLog(TEXT("1 dushman A qahramonni ko'radimi (kutilgan: xavf=1, ko'rgani=qahramon)"), WA.Get());
+			AgentTestLog(TEXT("2 ittifoqchi B dushman A ni ko'radimi (kutilgan: xavf=1, ko'rgani=A)"), WB.Get());
+			AgentTestLog(TEXT("3 orqa o'girgan C (kutilgan: xavf=0)"), WC.Get());
+		});
+		const FVector ShotLoc = HeroLoc + Right * 2000.f + Fwd * 1500.f;
+		At(3.f, [this, ShotLoc]()
+		{
+			UBurgutTeamSubsystem::ReportNoiseInWorld(GetWorld(), ShotLoc, EBurgutNoiseType::Gunshot, nullptr);
+		});
+		At(3.5f, [WC, ShotLoc]() { AgentTestLog(TEXT("4 o'q ovozidan keyin C (kutilgan: xavf=1, 0 m)"), WC.Get(), ShotLoc); });
+		const FVector AlertLoc = HeroLoc + Fwd * 4000.f;
+		At(4.f, [this, WA, AlertLoc]()
+		{
+			if (UBurgutTeamSubsystem* TS = GetWorld()->GetSubsystem<UBurgutTeamSubsystem>())
+			{
+				UE_LOG(LogTemp, Display, TEXT("AGENT_TEST ratsiya yuborildi: A=%s"), WA.IsValid() ? *WA->GetName() : TEXT("yo'q"));
+				TS->BroadcastAlert(WA.Get(), AlertLoc, 6000.f);
+			}
+		});
+		At(4.5f, [WB, WD, AlertLoc]()
+		{
+			AgentTestLog(TEXT("5 ratsiya: dushman D (kutilgan: xavf=1, 0 m)"), WD.Get(), AlertLoc);
+			AgentTestLog(TEXT("6 ratsiya: ittifoqchi B eshitmasligi kerak (kutilgan: kutilgan joydan >0 m)"), WB.Get(), AlertLoc);
+		});
+		At(6.f, []() { UE_LOG(LogTemp, Display, TEXT("AGENT_TEST yakun")); FPlatformMisc::RequestExit(false); });
+	}), 18.f, false);
 }

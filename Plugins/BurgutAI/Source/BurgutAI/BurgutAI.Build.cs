@@ -9,6 +9,7 @@ public class BurgutAI : ModuleRules
 		PublicIncludePaths.AddRange(new string[] {
 			ModuleDirectory,
 			ModuleDirectory + "/Core",
+			ModuleDirectory + "/Agent",
 			ModuleDirectory + "/Brain",
 			ModuleDirectory + "/Movement",
 			ModuleDirectory + "/Combat",

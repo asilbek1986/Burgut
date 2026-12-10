@@ -73,6 +73,12 @@ const UBurgutEnemyProfile* ABurgutEnemyBase::GetProfileOrDefault() const
 	return Profile ? Profile.Get() : GetDefault<UBurgutEnemyProfile>();
 }
 
+bool ABurgutEnemyBase::GetLastThreatLocation(FVector& OutLocation) const
+{
+	OutLocation = LastKnownLocation;
+	return !LastKnownLocation.IsZero();
+}
+
 bool ABurgutEnemyBase::HasRadio() const
 {
 	return GetProfileOrDefault()->bHasRadio;

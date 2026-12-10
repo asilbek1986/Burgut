@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "BurgutTeamMember.h"
 #include "BurgutGuard.generated.h"
 
 class ABurgutGreybox;
@@ -24,9 +25,17 @@ enum class EBurgutGuardState : uint8
 };
 
 UCLASS()
-class BURGUT_API ABurgutGuard : public ACharacter
+class BURGUT_API ABurgutGuard : public ACharacter, public IBurgutTeamMember
 {
 	GENERATED_BODY()
+
+public:
+	// IBurgutTeamMember: 1-missiya soqchilari ham umumiy jamoa tizimida - yangi agentlar ularni dushman deb taniydi,
+	// agentlar ratsiyasi ularga yetadi. Shovqinni soqchilar o'z tizimi (ABurgutGuard::ReportNoise) orqali eshitadi.
+	virtual EBurgutTeam GetBurgutTeam() const override { return EBurgutTeam::Enemies; }
+	virtual bool IsTeamMemberAlive() const override;
+	virtual void OnTeamAlert(const FVector& Location) override { AlertTo(Location); }
+	virtual bool GetLastThreatLocation(FVector& OutLocation) const override { OutLocation = LastKnownLocation; return !LastKnownLocation.IsZero(); }
 
 public:
 	ABurgutGuard();
@@ -126,6 +135,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UPROPERTY(VisibleAnywhere, Category = "Burgut")
 	TObjectPtr<UStaticMeshComponent> Body;

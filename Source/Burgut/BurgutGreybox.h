@@ -223,6 +223,7 @@ private:
 	void ApplyEnvironment();
 	void StartSelfShots();
 	void StartRadarTest();
+	void StartAgentTest();
 	void TestTeleportHero(const FVector& WorldTarget, const FVector& LookAt);
 	void TestLog(const TCHAR* Step);
 	/** -BurgutRadarTest: E tugmasi bosib turilgandek. */

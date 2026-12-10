@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "AIController.h"
 #include "BurgutAgentTypes.h"
+#include "BurgutTeamMember.h"
 #include "GameFramework/Character.h"
 #include "TimerManager.h"
 #include "BurgutAgent.generated.h"
@@ -53,12 +54,19 @@ private:
 };
 
 UCLASS(Blueprintable)
-class BURGUTAI_API ABurgutAgent : public ACharacter
+class BURGUTAI_API ABurgutAgent : public ACharacter, public IBurgutTeamMember
 {
 	GENERATED_BODY()
 
 public:
 	ABurgutAgent();
+
+	// IBurgutTeamMember: yangi agentlar jamoa ro'yxatida, shovqin va ratsiyani eshitadi.
+	virtual EBurgutTeam GetBurgutTeam() const override { return Team; }
+	virtual bool IsTeamMemberAlive() const override { return IsAgentAlive(); }
+	virtual void OnTeamNoise(const FVector& Location, EBurgutNoiseType Type) override;
+	virtual void OnTeamAlert(const FVector& Location) override;
+	virtual bool GetLastThreatLocation(FVector& OutLocation) const override;
 
 	UFUNCTION(BlueprintCallable, Category = "Burgut|Agent")
 	bool FollowActor(AActor* Leader, float Distance = 250.f);
@@ -98,6 +106,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Burgut|Agent", meta = (ClampMin = "1"))
 	float MaxHealth = 100.f;

@@ -8,6 +8,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "BurgutAgentTypes.h"
+#include "BurgutTeamMember.h"
 #include "BurgutEnemyBase.generated.h"
 
 class UBurgutEnemyProfile;
@@ -15,12 +16,20 @@ class UBurgutHealthComponent;
 class UBurgutPerceptionComponent;
 
 UCLASS(Blueprintable)
-class BURGUTAI_API ABurgutEnemyBase : public ACharacter
+class BURGUTAI_API ABurgutEnemyBase : public ACharacter, public IBurgutTeamMember
 {
 	GENERATED_BODY()
 
 public:
 	ABurgutEnemyBase();
+
+	// IBurgutTeamMember: eski dushmanlar ham umumiy jamoa tizimida.
+	virtual EBurgutTeam GetBurgutTeam() const override { return EBurgutTeam::Enemies; }
+	virtual bool IsTeamMemberAlive() const override { return !IsDead(); }
+	virtual bool HasTeamRadio() const override { return HasRadio(); }
+	virtual void OnTeamNoise(const FVector& Location, EBurgutNoiseType Type) override { HearNoise(Location, Type); }
+	virtual void OnTeamAlert(const FVector& Location) override { AlertTo(Location); }
+	virtual bool GetLastThreatLocation(FVector& OutLocation) const override;
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnConstruction(const FTransform& Transform) override;
