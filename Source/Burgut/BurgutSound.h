@@ -1,5 +1,5 @@
-// Burgut - vaqtinchalik ovozlar. Loyihada ovoz fayllari yo'q, shuning uchun ular kod orqali
-// sintez qilinadi (shovqin + to'lqin). Grafik/ovoz bosqichida haqiqiy yozuvlar bilan almashtiriladi.
+// Burgut - o'yin ovozlari. Avval loyihadagi haqiqiy ovoz fayli (Fab to'plamlari: FreeWeaponSFX va b.) qidiriladi,
+// topilmasa (masalan, to'plam yuklanmagan kompyuterda) ovoz kod orqali sintez qilinadi (shovqin + to'lqin).
 
 #pragma once
 
@@ -29,6 +29,8 @@ struct BURGUT_API FBurgutSound
 	static void Play(const UObject* WorldContext, EBurgutSfx Sfx, const FVector& Location, float Volume = 1.f, bool b2D = false);
 
 private:
+	/** Haqiqiy fayl bilan chaladi; fayl bo'lmasa false. */
+	static bool PlayAsset(const UObject* WorldContext, EBurgutSfx Sfx, const FVector& Location, float Volume, bool b2D);
 	static const TArray<uint8>& GetSamples(EBurgutSfx Sfx);
 	static void Generate(EBurgutSfx Sfx, TArray<uint8>& OutBytes);
 };

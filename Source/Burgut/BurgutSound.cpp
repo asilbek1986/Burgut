@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "TimerManager.h"
 
@@ -52,6 +53,108 @@ namespace BurgutSoundInternal
 		}
 		return Slot;
 	}
+}
+
+namespace BurgutSoundAssets
+{
+	/** Har bir ovoz turi uchun haqiqiy fayllar (tasodifiy variant). Yo'q bo'lsa - sintez. */
+	TArray<const TCHAR*> GetPaths(EBurgutSfx Sfx)
+	{
+		switch (Sfx)
+		{
+		case EBurgutSfx::RifleShot:
+			return {
+				TEXT("/Game/FreeWeaponSFX/Cue/AssaultRifle/Gunshots/sfx_wpn_ar_gunshot_01_Cue.sfx_wpn_ar_gunshot_01_Cue"),
+				TEXT("/Game/FreeWeaponSFX/Cue/AssaultRifle/Gunshots/sfx_wpn_ar_gunshot_02_Cue.sfx_wpn_ar_gunshot_02_Cue"),
+				TEXT("/Game/FreeWeaponSFX/Cue/AssaultRifle/Gunshots/sfx_wpn_ar_gunshot_03_Cue.sfx_wpn_ar_gunshot_03_Cue") };
+		case EBurgutSfx::Explosion:
+			return { TEXT("/Game/FreeWeaponSFX/Cue/GrenadeLauncher/sfx_wpn_gl_explosion_Cue.sfx_wpn_gl_explosion_Cue") };
+		case EBurgutSfx::Reload:
+			// Ketma-ket: magazin chiqadi, kiradi, zatvor tortiladi (PlayAsset vaqtlarini qo'yadi).
+			return {
+				TEXT("/Game/FreeWeaponSFX/Cue/AssaultRifle/Reload/sfx_wpn_ar_reload_01_magOut_Cue.sfx_wpn_ar_reload_01_magOut_Cue"),
+				TEXT("/Game/FreeWeaponSFX/Cue/AssaultRifle/Reload/sfx_wpn_ar_reload_03_magIn_Cue.sfx_wpn_ar_reload_03_magIn_Cue"),
+				TEXT("/Game/FreeWeaponSFX/Cue/AssaultRifle/Reload/sfx_wpn_ar_reload_04_charge_Cue.sfx_wpn_ar_reload_04_charge_Cue") };
+		case EBurgutSfx::DryFire:
+			return { TEXT("/Game/FreeWeaponSFX/Cue/Handgun/Foley/sfx_wpn_hgn_foley_aim_01_Cue.sfx_wpn_hgn_foley_aim_01_Cue") };
+		default:
+			// PistolShot (susturgichli M1911 - to'plamda susturgichli ovoz yo'q), Knife, Footstep, Alarm, Hurt, DroneHum - hozircha sintez.
+			return {};
+		}
+	}
+
+	const TArray<USoundBase*>& Get(EBurgutSfx Sfx)
+	{
+		static TArray<USoundBase*> Cache[static_cast<int32>(EBurgutSfx::Count)];
+		static bool bLoaded[static_cast<int32>(EBurgutSfx::Count)] = {};
+		const int32 Index = static_cast<int32>(Sfx);
+		if (!bLoaded[Index])
+		{
+			bLoaded[Index] = true;
+			for (const TCHAR* Path : GetPaths(Sfx))
+			{
+				if (USoundBase* Sound = LoadObject<USoundBase>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+				{
+					Sound->AddToRoot();   // butun o'yin davomida xotirada
+					Cache[Index].Add(Sound);
+				}
+			}
+			UE_LOG(LogTemp, Log, TEXT("BURGUT_SOUND %d: %d ta fayl (%s)"), Index, Cache[Index].Num(), Cache[Index].Num() > 0 ? TEXT("haqiqiy") : TEXT("sintez"));
+		}
+		return Cache[Index];
+	}
+}
+
+bool FBurgutSound::PlayAsset(const UObject* WorldContext, EBurgutSfx Sfx, const FVector& Location, float Volume, bool b2D)
+{
+	using namespace BurgutSoundInternal;
+	const TArray<USoundBase*>& Sounds = BurgutSoundAssets::Get(Sfx);
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (Sounds.Num() == 0 || !World)
+	{
+		return false;
+	}
+
+	auto PlayOne = [WorldContext, Location, Volume, b2D, Sfx](USoundBase* Sound)
+	{
+		const float Pitch = FMath::FRandRange(0.95f, 1.05f);
+		if (b2D)
+		{
+			UGameplayStatics::PlaySound2D(WorldContext, Sound, Volume, Pitch);
+		}
+		else
+		{
+			UGameplayStatics::PlaySoundAtLocation(WorldContext, Sound, Location, FRotator::ZeroRotator, Volume, Pitch, 0.f, GetAttenuation(IsLoud(Sfx)));
+		}
+	};
+
+	if (Sfx == EBurgutSfx::Reload)
+	{
+		// Qayta o'qlash ketma-ketligi: 0 s, 0,8 s, 1,5 s.
+		static const float Delays[] = { 0.f, 0.8f, 1.5f };
+		for (int32 i = 0; i < Sounds.Num() && i < UE_ARRAY_COUNT(Delays); ++i)
+		{
+			USoundBase* Sound = Sounds[i];
+			if (Delays[i] <= 0.f)
+			{
+				PlayOne(Sound);
+				continue;
+			}
+			FTimerHandle H;
+			TWeakObjectPtr<const UObject> WeakCtx(WorldContext);
+			World->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([WeakCtx, Sound, PlayOne]()
+			{
+				if (WeakCtx.IsValid())
+				{
+					PlayOne(Sound);
+				}
+			}), Delays[i], false);
+		}
+		return true;
+	}
+
+	PlayOne(Sounds[FMath::RandRange(0, Sounds.Num() - 1)]);
+	return true;
 }
 
 const TArray<uint8>& FBurgutSound::GetSamples(EBurgutSfx Sfx)
@@ -167,6 +270,12 @@ void FBurgutSound::Play(const UObject* WorldContext, EBurgutSfx Sfx, const FVect
 	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	const float FinalVolume = Volume * FBurgutSettings::Volume;
 	if (!World || FinalVolume <= 0.01f || Sfx == EBurgutSfx::Count)
+	{
+		return;
+	}
+
+	// Avval loyihadagi haqiqiy ovoz fayli.
+	if (PlayAsset(WorldContext, Sfx, Location, FinalVolume, b2D))
 	{
 		return;
 	}

@@ -107,6 +107,11 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> DoorBulb;
 	bool bDoorLightBroken = false;
 	UPROPERTY() TObjectPtr<UPointLightComponent> SparkLight;
+
+	/** Radar g'uvillashi (Radar to'plamidagi Cue_LowHum): ishlayotganda eshitiladi, o'chirilsa jim. */
+	UPROPERTY() TObjectPtr<class UAudioComponent> HumAudio;
+	void UpdateHumAudio();
+	bool bHumMissing = false;
 	FVector PanelLocalCm = FVector::ZeroVector;
 	float BlinkTime = 0.f;
 	float SparkTime = 0.f;

@@ -12,10 +12,10 @@ Navbatdagi vazifalar:
 3. [x] B-055 1-vazifa: majburiy emas, server xonasida kamera (Cam_ServerRoom) - qaror 9-dek
 4. [x] B-058 Kazarmadagi server paroli + Cam_ServerRoom (288f3d7, o'ynab sinash kerak)
 5. [x] B-047 Maketni Norvegiya binolariga moslash (a818003, o'ynab tekshirish kerak)
-6. [ ] B-048/B-079 Interyer collision
+6. [x] B-048/B-079 Interyer collision (11-dek, -BurgutWallTest: 8/10, garaj va omborda eshik yo'q)
 7. [x] B-018 Yangi agentlarni TeamSubsystem va AgentMind'ga ulash (BUG-001, 003, 009) - 11-dek, -BurgutAgentTest
 8. [ ] B-001 C++ auditini yakunlash
-9. [ ] B-071 O'rmonda 60 FPS
+9. [x] B-071 O'rmonda 60 FPS (11-dek: 45 -> 62, soqchilar bilan)
 10. [ ] B-061 Missiyani boshidan oxirigacha sinash
 11. [ ] B-017 Birinchi 3D model: generator
 12. [ ] B-047 Binolar: tom, darvozalar, radar gumbazi

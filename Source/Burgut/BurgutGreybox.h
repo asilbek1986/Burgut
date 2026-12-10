@@ -225,6 +225,16 @@ private:
 	void StartRadarTest();
 	void StartAgentTest();
 	void StartWallTest();
+	/** Kamera xonasidagi monitorlar shitirlashi (SecurityCameras to'plami): kameralar ishlaganda eshitiladi. */
+	UPROPERTY() TObjectPtr<class UAudioComponent> CctvAudio;
+	bool bCctvMissing = false;
+	void UpdateCctvAudio(bool bActive);
+	/** Generator va server xonasi g'uvillashi (Radar to'plamidagi past g'uvillash, boshqa balandlikda). */
+	UPROPERTY() TObjectPtr<class UAudioComponent> GeneratorAudio;
+	UPROPERTY() TObjectPtr<class UAudioComponent> ServerAudio;
+	bool bHumMissing = false;
+	void UpdateMachineAudio();
+	class UAudioComponent* MakeLoopAudio(const TCHAR* Name, class USoundBase* Sound, const FVector& PosM, float Volume, float Pitch, float FalloffCm);
 	void StartFpsTest();
 	void ApplyFpsConfig(int32 Id, bool bOn);
 	bool bFpsSampling = false;

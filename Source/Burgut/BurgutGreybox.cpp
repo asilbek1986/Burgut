@@ -1,4 +1,8 @@
 #include "BurgutGreybox.h"
+#include "Sound/SoundBase.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundWave.h"
+#include "Components/AudioComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "BurgutText.h"
 
@@ -1457,6 +1461,10 @@ bool ABurgutGreybox::TryInteract(ABurgutCharacter* Hero)
 void ABurgutGreybox::SetGeneratorOn(bool bOn, bool bNotifyGuards)
 {
 	bGeneratorOn = bOn;
+	if (HasActorBegunPlay())
+	{
+		UpdateMachineAudio();
+	}
 
 	for (USpotLightComponent* Spot : Projectors)
 	{
@@ -1515,8 +1523,108 @@ bool ABurgutGreybox::AreCamerasActive() const
 	return bGeneratorOn && Operator && Operator->GetGuardState() != EBurgutGuardState::Dead;
 }
 
+UAudioComponent* ABurgutGreybox::MakeLoopAudio(const TCHAR* Name, USoundBase* Sound, const FVector& PosM, float Volume, float Pitch, float FalloffCm)
+{
+	UAudioComponent* A = NewObject<UAudioComponent>(this, Name);
+	A->SetupAttachment(RootComponent);
+	A->SetSound(Sound);
+	A->bAutoActivate = false;
+	A->SetVolumeMultiplier(Volume);
+	A->SetPitchMultiplier(Pitch);
+	A->SetRelativeLocation(PosM * 100.f);
+	A->bAllowSpatialization = true;
+	A->bOverrideAttenuation = true;
+	A->AttenuationOverrides.bAttenuate = true;
+	A->AttenuationOverrides.bSpatialize = true;
+	A->AttenuationOverrides.AttenuationShapeExtents = FVector(300.f, 0.f, 0.f);
+	A->AttenuationOverrides.FalloffDistance = FalloffCm;
+	A->RegisterComponent();
+	return A;
+}
+
+void ABurgutGreybox::UpdateMachineAudio()
+{
+	if (!GeneratorAudio)
+	{
+		if (bHumMissing)
+		{
+			return;
+		}
+		USoundBase* Hum = LoadObject<USoundBase>(nullptr, TEXT("/Game/Radar/Audio/Cue_LowHum.Cue_LowHum"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Hum)
+		{
+			bHumMissing = true;
+			return;
+		}
+		// Generator: past va kuchli (bino ichida va eshik oldida eshitiladi). Server: ingichka va sokin.
+		GeneratorAudio = MakeLoopAudio(TEXT("GeneratorHum"), Hum, FVector(GetGeneratorPosM().X, GetGeneratorPosM().Y, 1.f), 0.9f, 0.7f, 2000.f);
+		ServerAudio = MakeLoopAudio(TEXT("ServerHum"), Hum, FVector(30.f, 20.f, 2.f), 0.35f, 1.6f, 900.f);
+	}
+	// Server zaxira akkumulyatorda ishlaydi - generator o'chsa ham g'uvillaydi.
+	if (ServerAudio && !ServerAudio->IsPlaying())
+	{
+		ServerAudio->Play();
+	}
+	if (bGeneratorOn && !GeneratorAudio->IsPlaying())
+	{
+		GeneratorAudio->Play();
+	}
+	else if (!bGeneratorOn && GeneratorAudio->IsPlaying())
+	{
+		GeneratorAudio->FadeOut(2.f, 0.f);   // generator sekin to'xtaydi
+	}
+}
+
+void ABurgutGreybox::UpdateCctvAudio(bool bActive)
+{
+	if (!CctvAudio)
+	{
+		if (bCctvMissing)
+		{
+			return;
+		}
+		USoundWave* Static = LoadObject<USoundWave>(nullptr, TEXT("/Game/SecurityCameras/Sounds/Wav_Static_CCTV.Wav_Static_CCTV"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Static)
+		{
+			bCctvMissing = true;
+			return;
+		}
+		Static->bLooping = true;
+		CctvAudio = NewObject<UAudioComponent>(this, TEXT("CctvStatic"));
+		CctvAudio->SetupAttachment(RootComponent);
+		CctvAudio->SetSound(Static);
+		CctvAudio->bAutoActivate = false;
+		CctvAudio->SetVolumeMultiplier(0.35f);
+		CctvAudio->SetRelativeLocation(FVector(6.4f, 43.5f, 2.5f) * 100.f);   // shimoliy devordagi 4 monitor
+		if (USoundAttenuation* Att = LoadObject<USoundAttenuation>(nullptr, TEXT("/Game/SecurityCameras/Sounds/SA_Static_CCTV.SA_Static_CCTV"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			CctvAudio->AttenuationSettings = Att;
+		}
+		else
+		{
+			CctvAudio->bAllowSpatialization = true;
+			CctvAudio->bOverrideAttenuation = true;
+			CctvAudio->AttenuationOverrides.FalloffDistance = 1200.f;
+		}
+		CctvAudio->RegisterComponent();
+	}
+	if (bActive && !CctvAudio->IsPlaying())
+	{
+		CctvAudio->Play();
+	}
+	else if (!bActive && CctvAudio->IsPlaying())
+	{
+		CctvAudio->Stop();
+	}
+}
+
 void ABurgutGreybox::UpdateCameras(float DeltaSeconds, ABurgutCharacter* Hero)
 {
+	UpdateCctvAudio(AreCamerasActive());
+	if (!GeneratorAudio && !bHumMissing)
+	{
+		UpdateMachineAudio();
+	}
 	if (!AreCamerasActive())
 	{
 		CameraDetect = 0.f;

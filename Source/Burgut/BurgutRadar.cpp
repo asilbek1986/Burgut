@@ -5,6 +5,10 @@
 #include "EngineUtils.h"
 
 #include "Components/PointLightComponent.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -220,6 +224,51 @@ void ABurgutRadar::SetDisabled(bool bNewDisabled)
 	{
 		SparkLight->SetVisibility(bDisabled);
 	}
+
+	// Ovoz: o'chirilganda panel uchqun bilan chirsillaydi, g'uvillash to'xtaydi.
+	if (bDisabled && HasActorBegunPlay())
+	{
+		if (USoundBase* Spark = LoadObject<USoundBase>(nullptr, TEXT("/Game/SecurityCameras/Sounds/Wav_Electricity.Wav_Electricity"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, Spark, GetPanelWorldLocation(), 1.f);
+		}
+	}
+	UpdateHumAudio();
+}
+
+void ABurgutRadar::UpdateHumAudio()
+{
+	if (!HasActorBegunPlay())
+	{
+		return;
+	}
+	if (!HumAudio)
+	{
+		USoundBase* Hum = LoadObject<USoundBase>(nullptr, TEXT("/Game/Radar/Audio/Cue_LowHum.Cue_LowHum"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Hum)
+		{
+			bHumMissing = true;   // Radar to'plami yo'q kompyuterda - jim
+			return;
+		}
+		HumAudio = NewObject<UAudioComponent>(this, TEXT("RadarHum"));
+		HumAudio->SetupAttachment(RootComponent);
+		HumAudio->SetSound(Hum);
+		HumAudio->bAutoActivate = false;
+		HumAudio->SetRelativeLocation(FVector(0.f, 0.f, 600.f));
+		if (USoundAttenuation* Att = LoadObject<USoundAttenuation>(nullptr, TEXT("/Game/Radar/Audio/ATT_Radar.ATT_Radar"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			HumAudio->AttenuationSettings = Att;
+		}
+		HumAudio->RegisterComponent();
+	}
+	if (bDisabled && HumAudio->IsPlaying())
+	{
+		HumAudio->FadeOut(1.5f, 0.f);
+	}
+	else if (!bDisabled && !HumAudio->IsPlaying())
+	{
+		HumAudio->Play();
+	}
 }
 
 void ABurgutRadar::OnConstruction(const FTransform& Transform)
@@ -323,6 +372,11 @@ void ABurgutRadar::OnConstruction(const FTransform& Transform)
 void ABurgutRadar::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (!HumAudio && !bHumMissing)
+	{
+		UpdateHumAudio();
+	}
 
 	if (bDisabled)
 	{

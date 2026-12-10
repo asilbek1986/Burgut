@@ -64,9 +64,27 @@ O'zingiz yoki tanishlaringiz yozib olishi mumkin (telefon yetadi, tinch xonada).
 ### Interfeys → `Docs\Ovozlar\Interfeys\`
 Click, Pickup, ObjectiveDone, MissionFail
 
+## Holat (11-dekabr): loyihadagi tayyor ovozlar ulandi
+O'yin avval loyihadagi haqiqiy faylni chaladi, topilmasa sintez ovoz (fayllar Fab to'plamlarida, GitHub'da yo'q).
+
+| Ovoz | Hozir | Manba |
+|---|---|---|
+| Avtomat o'qi (qahramon va soqchilar) | Haqiqiy, 3 variant, pitch ±5% | FreeWeaponSFX / AssaultRifle / Gunshots |
+| Qayta o'qlash | Haqiqiy ketma-ketlik: magazin chiqadi - kiradi - zatvor | FreeWeaponSFX / AssaultRifle / Reload |
+| Granata portlashi | Haqiqiy | FreeWeaponSFX / GrenadeLauncher / explosion |
+| O'qi tugagan qurol | Haqiqiy (to'pponcha "chiq") | FreeWeaponSFX / Handgun / Foley |
+| Radar g'uvillashi | Haqiqiy, radar ishlaganda; o'chirilsa so'nadi | Radar / Audio / Cue_LowHum (+ ATT_Radar) |
+| Radar paneli uchquni | Haqiqiy, o'chirilgan paytda | SecurityCameras / Wav_Electricity |
+| Generator g'uvillashi | Haqiqiy (past g'uvillash, past ton), generator o'chsa 2 s da so'nadi | Radar / Cue_LowHum |
+| Server xonasi g'uvillashi | Haqiqiy (o'sha g'uvillash, baland ton, sokin) | Radar / Cue_LowHum |
+| Kamera xonasi monitorlari shitirlashi | Haqiqiy, kameralar ishlaganda | SecurityCameras / Wav_Static_CCTV |
+| Susturgichli to'pponcha | Sintez (to'plamda susturgichli ovoz yo'q) | kerak: PistolShot_01.. |
+| Pichoq, qadamlar, sirena, yaralanish, dron | Sintez | kerak: yuqoridagi jadval |
+| Shamol, bo'ron, eshik, terminal, soqchi iboralari, musiqa | Yo'q | kerak: yuqoridagi jadval |
+
 ## Kod bosqichlari
 - [ ] **A. Eshitish tizimi:** shovqin devor orqali so'nadi; masofaga qarab shubha asta-sekin oshadi; cho'kkalab yurish 1.5 m dan eshitiladi.
-- [ ] **B. Fayl + sintez qatlami:** `FBurgutSound::Play` avval `Content\Burgut\Audio` dagi faylni qidiradi (tasodifiy variant, pitch ±5%), yo'q bo'lsa sintez. Sirt turi (qor/beton/metall) bo'yicha qadam ovozi va shovqin masofasi.
+- [x] **B. Fayl + sintez qatlami (11-dek, qisman: sirt turlari hali yo'q):** `FBurgutSound::Play` avval `Content\Burgut\Audio` dagi faylni qidiradi (tasodifiy variant, pitch ±5%), yo'q bo'lsa sintez. Sirt turi (qor/beton/metall) bo'yicha qadam ovozi va shovqin masofasi.
 - [ ] **C. Soqchi iboralari:** holat o'zgarganda (shubha, tinchlanish, trevoga, jasad) ibora; til sozlamasiga qarab UZ/RU/EN.
 - [ ] **D. Muhit va musiqa:** tashqarida shamol (bo'ronda kuchliroq), ichkarida g'uvillash va aks-sado; musiqa eng xavotirli soqchi holatiga qarab almashadi.
 - [ ] **E. Sozlamalar:** Musiqa / Effektlar / Ovozli gaplar alohida slayderlar.
