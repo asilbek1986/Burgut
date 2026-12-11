@@ -276,6 +276,17 @@ private:
 
 	// Evakuatsiya nuqtasi: signal mash'alasi va qo'nayotgan vertolyot projektori.
 	void BuildEvacMarker();
+
+	/** C yo'l: sharqiy panjara ostidan o'tadigan drenaj tunneli (BeginPlay'da, yer sathiga qarab quriladi). */
+	void BuildDrainTunnel();
+	void SetGrateCut(bool bCut);
+	void StartDrainTest();
+	/** Tunnelning tashqi og'zidagi panjara (E bosib turib 5 s da kesiladi). */
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> GrateComp;
+	FVector2D GratePosM = FVector2D::ZeroVector;
+	float GrateProgress = 0.f;
+	float GrateSoundTimer = 0.f;
+	bool bGrateCut = false;
 	void UpdateEvacMarker(float DeltaSeconds);
 	UPROPERTY() TObjectPtr<class UPointLightComponent> EvacFlare;
 	UPROPERTY() TObjectPtr<USpotLightComponent> EvacHeliLight;

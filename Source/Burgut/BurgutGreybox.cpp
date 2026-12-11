@@ -313,11 +313,8 @@ void ABurgutGreybox::OnConstruction(const FTransform& Transform)
 	// Balandligi 1,2 m - faqat cho'kib (C tugmasi) o'tiladi.
 	AddBox(TEXT("Fence_East_A"), FVector((-PS - 28.8f) * 0.5f, PW, 2.f), FVector(PS - 28.8f, 0.3f, 4.f));
 	AddBox(TEXT("Fence_East_B"), FVector((PN - 27.2f) * 0.5f, PW, 2.f), FVector(PN + 27.2f, 0.3f, 4.f));
-	AddBox(TEXT("Culvert_Top"), FVector(-28.f, PW, 2.6f), FVector(1.6f, 0.2f, 2.8f));
-	AddBox(TEXT("Culvert_Pipe_L"), FVector(-28.95f, PW + 3.f, 0.6f), FVector(0.3f, 6.f, 1.2f));
-	AddBox(TEXT("Culvert_Pipe_R"), FVector(-27.05f, PW + 3.f, 0.6f), FVector(0.3f, 6.f, 1.2f));
-	AddBox(TEXT("Culvert_Pipe_Roof"), FVector(-28.f, PW + 3.f, 1.35f), FVector(2.2f, 6.f, 0.3f));
-	AddMapLabel(TEXT("C quvur"), FVector2D(-28.f, PW + 7.f));
+	// Panjara bo'shlig'ining tepasi (tunnel tomidan yuqorida). Tunnelning o'zi BeginPlay'da, yer sathiga qarab quriladi.
+	AddBox(TEXT("Culvert_Top"), FVector(-28.f, PW, 2.75f), FVector(1.6f, 0.2f, 2.5f));
 
 	// --- Qo'riqchi minoralari: shimoli-g'arb va shimoli-sharq burchaklarida ---
 	// Kuzatuv maydonchasi 5,4 m balandlikda (MOUT minorasi modeliga mos).
@@ -605,6 +602,9 @@ void ABurgutGreybox::BeginPlay()
 		}
 	}
 
+	// C yo'l: drenaj tunneli (yer sathi notekis - shuning uchun o'yin boshida quriladi).
+	BuildDrainTunnel();
+
 	// Radar posti (bo'lsa): uni o'chirmaguncha vertolyot chaqirib bo'lmaydi.
 	for (TActorIterator<ABurgutRadar> It(GetWorld()); It; ++It)
 	{
@@ -876,6 +876,35 @@ void ABurgutGreybox::UpdateObjectives(float DeltaSeconds, ABurgutCharacter* Hero
 
 	const FVector LocalM = ToLocalMeters(Hero->GetActorLocation());
 	const FVector2D Pos2D(LocalM.X, LocalM.Y);
+
+	// --- C yo'l: tunnel og'zidagi panjarani kesish (E bosib turiladi, 5 s) ---
+	if (!bGrateCut && GrateComp)
+	{
+		const bool bNearGrate = FVector2D::Distance(Pos2D, GratePosM) < 2.f;
+		if (GrateProgress > 0.f && !bNearGrate)
+		{
+			GrateProgress = 0.f;
+			Hero->ShowStatus(BT(TEXT("Panjaradan uzoqlashdingiz - kesish uzildi")), 2.f);
+		}
+		const APlayerController* GratePC = Cast<APlayerController>(Hero->GetController());
+		if (bNearGrate && GratePC && (GratePC->IsInputKeyDown(EKeys::E) || bTestHoldE))
+		{
+			GrateProgress += DeltaSeconds / 5.f;
+			GrateSoundTimer -= DeltaSeconds;
+			if (GrateSoundTimer <= 0.f)
+			{
+				GrateSoundTimer = 0.7f;
+				FBurgutSound::Play(this, EBurgutSfx::Knife, ToWorld(FVector(GratePosM.X, GratePosM.Y, 0.6f)), 0.35f, true);   // arra ovozi (sekin)
+			}
+			if (GrateProgress >= 1.f)
+			{
+				GrateProgress = 0.f;
+				SetGrateCut(true);
+				Hero->ShowStatus(BT(TEXT("Panjara kesildi. Cho'kib (C) tunnel orqali bazaga kiring")), 4.f);
+			}
+			return;
+		}
+	}
 
 	// --- Radar posti: boshqaruv panelida E bosib turiladi (istalgan paytda qilish mumkin) ---
 	RadarNagTimer = FMath::Max(0.f, RadarNagTimer - DeltaSeconds);
@@ -1190,6 +1219,11 @@ void ABurgutGreybox::StartSelfShots()
 		GetWorldTimerManager().SetTimer(H3, FTimerDelegate::CreateWeakLambda(this, []() { FGenericPlatformMisc::RequestExit(false); }), 25.f, false);
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutDrainTest")))
+	{
+		StartDrainTest();
+		return;
+	}
 	int32 KnifeMode = 0;
 	if (FParse::Value(FCommandLine::Get(), TEXT("BurgutKnifeTest="), KnifeMode))
 	{
@@ -1457,6 +1491,11 @@ bool ABurgutGreybox::IsHeroNearRadarPanel(const ABurgutCharacter* Hero) const
 
 FString ABurgutGreybox::GetInteractPrompt(const ABurgutCharacter* Hero) const
 {
+	if (!bGrateCut && GrateComp && IsHeroNear(Hero, GratePosM, 2.f))
+	{
+		return GrateProgress > 0.f ? BTF(TEXT("[E] bosib turing - panjara kesilmoqda %d%%"), FMath::RoundToInt(GrateProgress * 100.f))
+			: BT(TEXT("[E] bosib turing - panjarani kesish"));
+	}
 	if (!IsRadarDisabled() && IsHeroNearRadarPanel(Hero))
 	{
 		return RadarProgress > 0.f ? BT(TEXT("[E] bosib turing - radar o'chirilmoqda")) : BT(TEXT("[E] bosib turing - radarni ishdan chiqarish"));
@@ -1482,6 +1521,11 @@ FString ABurgutGreybox::GetInteractPrompt(const ABurgutCharacter* Hero) const
 
 bool ABurgutGreybox::TryInteract(ABurgutCharacter* Hero)
 {
+	// Tunnel panjarasi: kesish Tick'da (E bosib turiladi).
+	if (!bGrateCut && GrateComp && IsHeroNear(Hero, GratePosM, 2.f))
+	{
+		return true;
+	}
 	// Radar paneli ham Tick'da (E bosib turiladi).
 	if (!IsRadarDisabled() && IsHeroNearRadarPanel(Hero))
 	{
@@ -1986,6 +2030,7 @@ void ABurgutGreybox::CaptureCheckpoint(FBurgutCheckpoint& OutCheckpoint) const
 	OutCheckpoint.bGeneratorOn = bGeneratorOn;
 	OutCheckpoint.bHasCodes = bHasCodes;
 	OutCheckpoint.bHasPassword = bHasPassword;
+	OutCheckpoint.bGrateCut = bGrateCut;
 	OutCheckpoint.bReinforcementsSent = bReinforcementsSent;
 	OutCheckpoint.WipeTimer = WipeTimer;
 	OutCheckpoint.bIntruderReported = bIntruderReported;
@@ -2015,6 +2060,7 @@ void ABurgutGreybox::ApplyCheckpoint(const FBurgutCheckpoint& Checkpoint)
 	SetGeneratorOn(Checkpoint.bGeneratorOn, false);
 	bHasCodes = Checkpoint.bHasCodes;
 	bHasPassword = Checkpoint.bHasPassword;
+	SetGrateCut(Checkpoint.bGrateCut);
 	bReinforcementsSent = Checkpoint.bReinforcementsSent;
 	WipeTimer = Checkpoint.WipeTimer;
 	bIntruderReported = Checkpoint.bIntruderReported;
@@ -2591,4 +2637,139 @@ void ABurgutGreybox::StartFpsTest()
 		At(TC + PerConfig - 0.3f, [this, c]() { if (Configs[c].Id != 9) { ApplyFpsConfig(Configs[c].Id, false); } });
 	}
 	At(T0 + Order.Num() * PerConfig + 1.f, []() { UE_LOG(LogTemp, Display, TEXT("FPS_TEST yakun")); FPlatformMisc::RequestExit(false); });
+}
+
+// ---------------- C yo'l: drenaj tunneli ----------------
+// Tashqarida, panjaradan 20 m narida qor jarligi ichida beton og'iz va zanglagan panjara. Tunnel ichi 1,2 m -
+// faqat cho'kib o'tiladi; yer ustida yotgan beton quvur (soqchilar ichini ko'rmaydi). Ichkarida ombor orqasiga chiqadi.
+
+void ABurgutGreybox::BuildDrainTunnel()
+{
+	const float PW = PerimeterHalfWidthM;
+	const float AxisX = -28.f;
+	const float InnerY = PW - 3.f;     // ichki chiqish (ombor sharqiy devori orqasi)
+	const float OuterY = PW + 20.f;    // tashqi og'iz
+	auto GroundZ = [this](float X, float Y)
+	{
+		const FVector W = ToWorld(FVector(X, Y, 0.f));
+		return GroundLocalM(W.X / 100.f, W.Y / 100.f, 0.f).Z;
+	};
+	auto Tint = [](UStaticMeshComponent* C, const FLinearColor& Color)
+	{
+		if (C)
+		{
+			if (UMaterialInstanceDynamic* Mat = C->CreateAndSetMaterialInstanceDynamic(0))
+			{
+				Mat->SetVectorParameterValue(TEXT("Color"), Color);
+			}
+		}
+	};
+	const FLinearColor Concrete(0.42f, 0.42f, 0.40f);
+	const FLinearColor Snow(0.82f, 0.86f, 0.92f);
+
+	// Yer sathini quvur qurilmasdan oldin o'lchaymiz (aks holda nur quvurning o'ziga tegadi).
+	const float SegLen = 2.f;
+	TArray<float> SegY, SegZ;
+	for (float Y = InnerY; Y < OuterY - 0.01f; Y += SegLen)
+	{
+		const float Len = FMath::Min(SegLen, OuterY - Y);
+		SegY.Add(Y + Len * 0.5f);
+		SegZ.Add(GroundZ(AxisX, Y + Len * 0.5f));
+	}
+	const float InnerZ = GroundZ(AxisX, InnerY - 0.5f);
+	const float OuterZ = GroundZ(AxisX, OuterY + 1.f);
+	const float BermZ = GroundZ(AxisX, OuterY + 5.f);
+
+	// Quvur bo'laklari: pol, ikki devor, tom (ichi 1,6 m keng, 1,2 m baland).
+	for (int32 i = 0; i < SegY.Num(); ++i)
+	{
+		const float Len = (i == SegY.Num() - 1) ? (OuterY - (SegY[i] - SegLen * 0.5f)) : SegLen;
+		const float Y = SegY[i], Z = SegZ[i];
+		Tint(AddBox(TEXT("Culvert_Floor"), FVector(AxisX, Y, Z - 0.08f), FVector(2.2f, Len + 0.02f, 0.2f)), Concrete * 0.8f);
+		Tint(AddBox(TEXT("Culvert_WallL"), FVector(AxisX - 0.95f, Y, Z + 0.75f), FVector(0.3f, Len + 0.02f, 1.5f)), Concrete);
+		Tint(AddBox(TEXT("Culvert_WallR"), FVector(AxisX + 0.95f, Y, Z + 0.75f), FVector(0.3f, Len + 0.02f, 1.5f)), Concrete);
+		Tint(AddBox(TEXT("Culvert_Roof"), FVector(AxisX, Y, Z + 1.35f), FVector(2.2f, Len + 0.02f, 0.3f)), Concrete);
+		// Ustida qor uyumi (quvur yer bilan qo'shilib ketsin).
+		Tint(AddBox(TEXT("Culvert_SnowCap"), FVector(AxisX, Y, Z + 1.55f), FVector(3.2f, Len + 0.05f, 0.25f)), Snow);
+	}
+
+	// Beton og'izlar (ikkala uchida): ikki ustun + tepasida to'sin, o'rtada 1,6 x 1,2 m teshik.
+	auto Headwall = [&](float Y, float Z, const TCHAR* Tag)
+	{
+		Tint(AddBox(*FString::Printf(TEXT("Culvert_%s_L"), Tag), FVector(AxisX - 1.55f, Y, Z + 1.f), FVector(1.5f, 0.35f, 2.2f)), Concrete);
+		Tint(AddBox(*FString::Printf(TEXT("Culvert_%s_R"), Tag), FVector(AxisX + 1.55f, Y, Z + 1.f), FVector(1.5f, 0.35f, 2.2f)), Concrete);
+		Tint(AddBox(*FString::Printf(TEXT("Culvert_%s_Top"), Tag), FVector(AxisX, Y, Z + 1.65f), FVector(1.6f, 0.35f, 0.9f)), Concrete);
+	};
+	Headwall(OuterY + 0.18f, OuterZ, TEXT("OuterHead"));
+	Headwall(InnerY - 0.18f, InnerZ, TEXT("InnerHead"));
+
+	// Zanglagan panjara (tashqi og'izda): kesilmaguncha yo'lni to'sadi.
+	GratePosM = FVector2D(AxisX, OuterY + 0.6f);
+	GrateComp = AddBox(TEXT("Culvert_Grate"), FVector(AxisX, OuterY + 0.4f, OuterZ + 0.6f), FVector(1.6f, 0.08f, 1.2f));
+	Tint(GrateComp, FLinearColor(0.25f, 0.12f, 0.06f));
+	for (int32 b = -3; b <= 3; ++b)   // vertikal temir chiviqlar
+	{
+		Tint(AddBox(TEXT("Culvert_GrateBar"), FVector(AxisX + b * 0.22f, OuterY + 0.46f, OuterZ + 0.6f), FVector(0.04f, 0.04f, 1.2f)), FLinearColor(0.2f, 0.09f, 0.04f));
+	}
+
+	// Qor jarligi: og'izga olib boradigan 10 m lik yo'lak, ikki tomonida 2,2 m qor uyumi (minoradan ko'rinmaydi).
+	Tint(AddBox(TEXT("Culvert_BermL"), FVector(AxisX - 3.4f, OuterY + 5.2f, BermZ + 0.9f), FVector(3.2f, 10.f, 2.4f)), Snow);
+	Tint(AddBox(TEXT("Culvert_BermR"), FVector(AxisX + 3.4f, OuterY + 5.2f, BermZ + 0.9f), FVector(3.2f, 10.f, 2.4f)), Snow);
+
+	AddMapLabel(TEXT("C quvur"), FVector2D(AxisX, OuterY + 4.f));
+	SetGrateCut(bGrateCut);
+	UE_LOG(LogTemp, Display, TEXT("BURGUT_DRAIN tunnel %d bo'lak, ichki y=%.1f (z %.2f), tashqi y=%.1f (z %.2f), PW=%.1f"), SegY.Num(), InnerY, InnerZ, OuterY, OuterZ, PW);
+}
+
+void ABurgutGreybox::SetGrateCut(bool bCut)
+{
+	bGrateCut = bCut;
+	GrateProgress = 0.f;
+	TInlineComponentArray<UStaticMeshComponent*> Comps(this);
+	for (UStaticMeshComponent* C : Comps)
+	{
+		if (C && (C == GrateComp || C->GetName().StartsWith(TEXT("Culvert_GrateBar"))))
+		{
+			C->SetVisibility(!bCut);
+			C->SetHiddenInGame(bCut);
+			C->SetCollisionEnabled(bCut ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+		}
+	}
+}
+
+// -BurgutShot -BurgutDrainTest -BurgutNoGuards: tashqi og'izga borib panjarani kesadi, cho'kib tunneldan o'tadi.
+void ABurgutGreybox::StartDrainTest()
+{
+	SetActorTickInterval(0.f);
+	auto At = [this](float T, TFunction<void()> Fn)
+	{
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [Fn]() { Fn(); }), T, false);
+	};
+	auto Log = [this](const TCHAR* Step)
+	{
+		const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+		const FVector L = Hero ? ToLocalMeters(Hero->GetActorLocation()) : FVector::ZeroVector;
+		UE_LOG(LogTemp, Display, TEXT("DRAIN_TEST %s | qahramon x %.1f y %.1f z %.2f | panjara kesilgan=%d progress=%.2f | ichkarida=%d"),
+			Step, L.X, L.Y, L.Z, bGrateCut ? 1 : 0, GrateProgress, L.Y < PerimeterHalfWidthM - 1.f ? 1 : 0);
+	};
+	const float PW = PerimeterHalfWidthM;
+	At(17.f, [this, PW]()
+	{
+		const FVector Spot = ToWorld(FVector(-28.f, PW + 21.8f, 0.f));
+		const FVector Look = ToWorld(FVector(-28.f, PW, 0.f));
+		TestTeleportHero(FVector(Spot.X, Spot.Y, 0.f), Look);
+		if (ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { Hero->Crouch(); }
+	});
+	At(18.f, [Log]() { Log(TEXT("1 og'iz oldida")); });
+	At(18.2f, [this, PW]() { TestMoveDir = (ToWorld(FVector(-28.f, PW, 0.f)) - ToWorld(FVector(-28.f, PW + 1.f, 0.f))).GetSafeNormal2D(); });
+	At(20.f, [this, Log]() { TestMoveDir = FVector::ZeroVector; Log(TEXT("2 panjara oldida (kesilmagan - to'xtashi kerak)")); });
+	At(20.5f, [this]() { bTestHoldE = true; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Drain_1_Panjara.png"), false, false); });
+	At(26.f, [this, Log]() { bTestHoldE = false; Log(TEXT("3 E 5,5 s bosildi - kutilgan: kesilgan")); });
+	At(26.2f, [this, PW]() { TestMoveDir = (ToWorld(FVector(-28.f, PW, 0.f)) - ToWorld(FVector(-28.f, PW + 1.f, 0.f))).GetSafeNormal2D(); });
+	At(30.f, []() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Drain_2_Tunnel.png"), false, false); });
+	At(32.f, [Log]() { Log(TEXT("4 tunnel ichida")); });
+	At(46.f, [this, Log]() { Log(TEXT("5 20 s yurdi - kutilgan: ichkarida")); });
+	At(46.5f, [this]() { TestMoveDir = FVector::ZeroVector; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Drain_3_Chiqish.png"), false, false); });
+	At(48.f, []() { FGenericPlatformMisc::RequestExit(false); });
 }

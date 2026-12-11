@@ -216,3 +216,7 @@
 "Sun'iy yo'ldosh ustida - soqchilar ko'rinadi","Спутник над базой - охрана видна","Satellite overhead - guards visible"
 "Sun'iy yo'ldosh keyingi o'tishi","Следующий пролёт спутника","Next satellite pass"
 "[M] Sun'iy yo'ldosh ustida","[M] Спутник над базой","[M] Satellite overhead"
+"[E] bosib turing - panjarani kesish","[E] удерживайте - перерезать решётку","[E] hold - cut the grate"
+"[E] bosib turing - panjara kesilmoqda %d%%","[E] удерживайте - решётка режется %d%%","[E] hold - cutting the grate %d%%"
+"Panjaradan uzoqlashdingiz - kesish uzildi","Вы отошли от решётки - резка прервана","You moved away from the grate - cutting stopped"
+"Panjara kesildi. Cho'kib (C) tunnel orqali bazaga kiring","Решётка перерезана. Пригнитесь (C) и пройдите в базу через тоннель","Grate cut. Crouch (C) and enter the base through the tunnel"

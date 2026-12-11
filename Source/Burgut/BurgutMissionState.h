@@ -57,6 +57,7 @@ struct FBurgutCheckpoint
 	bool bRadarDisabled = false;
 	bool bHasPassword = false;
 	bool bIntruderReported = false;
+	bool bGrateCut = false;
 };
 
 struct FBurgutMissionStats
