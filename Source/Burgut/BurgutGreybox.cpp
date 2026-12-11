@@ -622,6 +622,11 @@ void ABurgutGreybox::BeginPlay()
 		}
 		UE_LOG(LogTemp, Display, TEXT("BURGUT_BASE %s loc=%s rot=%s greyPieces=%d fences=%d dress=%d"), *GetName(),
 			*GetActorLocation().ToString(), *GetActorRotation().ToString(), GreyPieces.Num(), Fences, DressInstances.Num());
+		for (TActorIterator<APawn> PIt(GetWorld()); PIt; ++PIt)
+		{
+			const FVector L = ToLocalMeters(PIt->GetActorLocation());
+			UE_LOG(LogTemp, Display, TEXT("BURGUT_PAWN %s class=%s x %.1f y %.1f"), *PIt->GetName(), *PIt->GetClass()->GetName(), L.X, L.Y);
+		}
 		for (const auto& Pair : DressInstances)
 		{
 			if (Pair.Value)
@@ -2378,6 +2383,7 @@ void ABurgutGreybox::StartKnifeTest(int32 Mode)
 		}
 	});
 	At(21.f, [this]() { KnifeTestLog(TEXT("2 zarbadan 2,5 s keyin")); });
+	At(23.f, [Mode]() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("KnifeTest%d_jasad.png"), Mode), false, false); });
 	At(26.f, [this]() { KnifeTestLog(TEXT("3 zarbadan 7,5 s keyin")); });
 	At(32.f, [this]() { KnifeTestLog(TEXT("4 zarbadan 13,5 s keyin")); });
 	At(34.f, []() { FGenericPlatformMisc::RequestExit(false); });
@@ -2680,25 +2686,53 @@ void ABurgutGreybox::BuildDrainTunnel()
 	const float OuterZ = GroundZ(AxisX, OuterY + 1.f);
 	const float BermZ = GroundZ(AxisX, OuterY + 5.f);
 
-	// Quvur bo'laklari: pol, ikki devor, tom (ichi 1,6 m keng, 1,2 m baland).
+	// Materiallar: beton va qor (kulrang to'r emas).
+	UMaterialInterface* DrainSnowMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Burgut/Materials/M_Burgut_SnowFresh.M_Burgut_SnowFresh"));
+	UMaterialInterface* DrainConcreteMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Burgut/Materials/M_Burgut_Concrete.M_Burgut_Concrete"));
+	auto Mat = [](UStaticMeshComponent* C, UMaterialInterface* M) { if (C && M) { C->SetMaterial(0, M); } };
+	// Qiya qor qatlami (uyum yonbag'ri): markazi, o'lchami va Y o'qi atrofida qiyaligi (gradus).
+	auto Slab = [&](const TCHAR* Name, const FVector& C, const FVector& S, float PitchDeg)
+	{
+		UStaticMeshComponent* Comp = AddBox(Name, C, S);
+		Comp->SetRelativeRotation(FRotator(PitchDeg, 0.f, 0.f));
+		Tint(Comp, Snow);
+		Mat(Comp, DrainSnowMat);
+		return Comp;
+	};
+
+	// Quvur bo'laklari: pol, ikki devor, tom (ichi 1,6 m keng, 1,2 m baland). Ustidan qor uyumi:
+	// ikki qiya qatlam (tepasi 2,1 m, etagi quvur o'qidan 3 m) - tashqaridan tabiiy do'nglik bo'lib ko'rinadi.
+	const float RidgeH = 2.1f, HalfBase = 3.f;
+	const float SlopeDeg = FMath::RadiansToDegrees(FMath::Atan2(RidgeH, HalfBase));
+	const float SlopeLen = FMath::Sqrt(RidgeH * RidgeH + HalfBase * HalfBase) + 1.4f;   // etagi yerga botsin (nishablikda osilib qolmasin)
 	for (int32 i = 0; i < SegY.Num(); ++i)
 	{
 		const float Len = (i == SegY.Num() - 1) ? (OuterY - (SegY[i] - SegLen * 0.5f)) : SegLen;
 		const float Y = SegY[i], Z = SegZ[i];
-		Tint(AddBox(TEXT("Culvert_Floor"), FVector(AxisX, Y, Z - 0.08f), FVector(2.2f, Len + 0.02f, 0.2f)), Concrete * 0.8f);
-		Tint(AddBox(TEXT("Culvert_WallL"), FVector(AxisX - 0.95f, Y, Z + 0.75f), FVector(0.3f, Len + 0.02f, 1.5f)), Concrete);
-		Tint(AddBox(TEXT("Culvert_WallR"), FVector(AxisX + 0.95f, Y, Z + 0.75f), FVector(0.3f, Len + 0.02f, 1.5f)), Concrete);
-		Tint(AddBox(TEXT("Culvert_Roof"), FVector(AxisX, Y, Z + 1.35f), FVector(2.2f, Len + 0.02f, 0.3f)), Concrete);
-		// Ustida qor uyumi (quvur yer bilan qo'shilib ketsin).
-		Tint(AddBox(TEXT("Culvert_SnowCap"), FVector(AxisX, Y, Z + 1.55f), FVector(3.2f, Len + 0.05f, 0.25f)), Snow);
+		UStaticMeshComponent* Floor = AddBox(TEXT("Culvert_Floor"), FVector(AxisX, Y, Z - 0.08f), FVector(2.2f, Len + 0.02f, 0.2f));
+		UStaticMeshComponent* WL = AddBox(TEXT("Culvert_WallL"), FVector(AxisX - 0.95f, Y, Z + 0.75f), FVector(0.3f, Len + 0.02f, 1.5f));
+		UStaticMeshComponent* WR = AddBox(TEXT("Culvert_WallR"), FVector(AxisX + 0.95f, Y, Z + 0.75f), FVector(0.3f, Len + 0.02f, 1.5f));
+		UStaticMeshComponent* Roof = AddBox(TEXT("Culvert_Roof"), FVector(AxisX, Y, Z + 1.35f), FVector(2.2f, Len + 0.02f, 0.3f));
+		for (UStaticMeshComponent* C : { Floor, WL, WR, Roof }) { Tint(C, Concrete); Mat(C, DrainConcreteMat); }
+		// Panjara chizig'idan ichkarida (hovli) uyum yo'q - u yerda beton ariq ochiq turadi.
+		if (Y > PW + 0.5f)
+		{
+			Slab(TEXT("Culvert_MoundL"), FVector(AxisX - HalfBase * 0.5f, Y, Z + RidgeH * 0.5f - 0.45f), FVector(SlopeLen, Len + 0.05f, 0.3f), SlopeDeg);
+			Slab(TEXT("Culvert_MoundR"), FVector(AxisX + HalfBase * 0.5f, Y, Z + RidgeH * 0.5f - 0.45f), FVector(SlopeLen, Len + 0.05f, 0.3f), -SlopeDeg);
+		}
 	}
 
 	// Beton og'izlar (ikkala uchida): ikki ustun + tepasida to'sin, o'rtada 1,6 x 1,2 m teshik.
 	auto Headwall = [&](float Y, float Z, const TCHAR* Tag)
 	{
-		Tint(AddBox(*FString::Printf(TEXT("Culvert_%s_L"), Tag), FVector(AxisX - 1.55f, Y, Z + 1.f), FVector(1.5f, 0.35f, 2.2f)), Concrete);
-		Tint(AddBox(*FString::Printf(TEXT("Culvert_%s_R"), Tag), FVector(AxisX + 1.55f, Y, Z + 1.f), FVector(1.5f, 0.35f, 2.2f)), Concrete);
-		Tint(AddBox(*FString::Printf(TEXT("Culvert_%s_Top"), Tag), FVector(AxisX, Y, Z + 1.65f), FVector(1.6f, 0.35f, 0.9f)), Concrete);
+		for (UStaticMeshComponent* C : {
+			AddBox(*FString::Printf(TEXT("Culvert_%s_L"), Tag), FVector(AxisX - 1.55f, Y, Z + 0.9f), FVector(1.5f, 0.35f, 2.2f)),
+			AddBox(*FString::Printf(TEXT("Culvert_%s_R"), Tag), FVector(AxisX + 1.55f, Y, Z + 0.9f), FVector(1.5f, 0.35f, 2.2f)),
+			AddBox(*FString::Printf(TEXT("Culvert_%s_Top"), Tag), FVector(AxisX, Y, Z + 1.6f), FVector(1.6f, 0.35f, 0.8f)) })
+		{
+			Tint(C, Concrete);
+			Mat(C, DrainConcreteMat);
+		}
 	};
 	Headwall(OuterY + 0.18f, OuterZ, TEXT("OuterHead"));
 	Headwall(InnerY - 0.18f, InnerZ, TEXT("InnerHead"));
@@ -2713,8 +2747,16 @@ void ABurgutGreybox::BuildDrainTunnel()
 	}
 
 	// Qor jarligi: og'izga olib boradigan 10 m lik yo'lak, ikki tomonida 2,2 m qor uyumi (minoradan ko'rinmaydi).
-	Tint(AddBox(TEXT("Culvert_BermL"), FVector(AxisX - 3.4f, OuterY + 5.2f, BermZ + 0.9f), FVector(3.2f, 10.f, 2.4f)), Snow);
-	Tint(AddBox(TEXT("Culvert_BermR"), FVector(AxisX + 3.4f, OuterY + 5.2f, BermZ + 0.9f), FVector(3.2f, 10.f, 2.4f)), Snow);
+	// Har bir uyum - ikki qiya qor qatlami (tepasi 2 m), etagi yerga botib turadi.
+	for (const float Side : { -1.f, 1.f })
+	{
+		const float CX = AxisX + Side * 4.2f;
+		const float BH = 2.f, BHalf = 2.4f;
+		const float BDeg = FMath::RadiansToDegrees(FMath::Atan2(BH, BHalf));
+		const float BLen = FMath::Sqrt(BH * BH + BHalf * BHalf) + 1.2f;
+		Slab(TEXT("Culvert_BermIn"), FVector(CX - Side * BHalf * 0.5f, OuterY + 5.2f, BermZ + BH * 0.5f - 0.5f), FVector(BLen, 10.f, 0.4f), Side * BDeg);
+		Slab(TEXT("Culvert_BermOut"), FVector(CX + Side * BHalf * 0.5f, OuterY + 5.2f, BermZ + BH * 0.5f - 0.5f), FVector(BLen, 10.f, 0.4f), -Side * BDeg);
+	}
 
 	AddMapLabel(TEXT("C quvur"), FVector2D(AxisX, OuterY + 4.f));
 	SetGrateCut(bGrateCut);
@@ -2754,6 +2796,13 @@ void ABurgutGreybox::StartDrainTest()
 			Step, L.X, L.Y, L.Z, bGrateCut ? 1 : 0, GrateProgress, L.Y < PerimeterHalfWidthM - 1.f ? 1 : 0);
 	};
 	const float PW = PerimeterHalfWidthM;
+	At(14.f, [this, PW]()
+	{
+		// Tashqaridan umumiy ko'rinish: jarlik va quvur ustidagi qor uyumi.
+		const FVector Spot = ToWorld(FVector(-14.f, PW + 30.f, 0.f));
+		TestTeleportHero(FVector(Spot.X, Spot.Y, 0.f), ToWorld(FVector(-28.f, PW + 12.f, 0.f)));
+	});
+	At(15.5f, []() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Drain_0_Tashqi.png"), false, false); });
 	At(17.f, [this, PW]()
 	{
 		const FVector Spot = ToWorld(FVector(-28.f, PW + 21.8f, 0.f));

@@ -1,4 +1,5 @@
 #include "BurgutGuard.h"
+#include "Components/BoxComponent.h"
 
 #include "AIController.h"
 #include "BurgutCharacter.h"
@@ -1299,6 +1300,24 @@ void ABurgutGuard::StartRagdoll()
 	SkelMesh->SetSimulatePhysics(true);
 	SkelMesh->WakeAllRigidBodies();
 	SkelMesh->bBlendPhysics = true;
+
+	// Norvegiya binolarining poli "murakkab" to'qnashuvli: u qahramonni ushlaydi, lekin fizika tanalarini ushlamaydi -
+	// jasad poldan o'tib, yerga tushib ketardi (faqat qo'lqop, miltiq kabi mayda narsalar qolardi).
+	// Shuning uchun tana ostiga ko'rinmas oddiy pol qo'yamiz (nur bilan haqiqiy pol sathi topiladi).
+	{
+		FHitResult FloorHit;
+		FCollisionQueryParams FloorParams(SCENE_QUERY_STAT(RagdollFloor), true, this);
+		const FVector From = GetActorLocation();
+		if (GetWorld()->LineTraceSingleByChannel(FloorHit, From, From - FVector(0.f, 0.f, 400.f), ECC_Visibility, FloorParams))
+		{
+			UBoxComponent* Floor = NewObject<UBoxComponent>(this, TEXT("RagdollFloor"));
+			Floor->SetBoxExtent(FVector(160.f, 160.f, 4.f));
+			Floor->SetWorldLocation(FloorHit.ImpactPoint - FVector(0.f, 0.f, 4.f));
+			Floor->SetCollisionProfileName(TEXT("BlockAll"));
+			Floor->SetHiddenInGame(true);
+			Floor->RegisterComponent();
+		}
+	}
 
 	// O'q kelgan tomondan yengil turtki - tana o'sha tomonga yiqiladi.
 	if (!LastHitDirection.IsNearlyZero())
