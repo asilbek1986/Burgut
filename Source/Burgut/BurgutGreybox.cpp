@@ -2688,15 +2688,11 @@ void ABurgutGreybox::BuildDrainTunnel()
 
 	// Fab (Megascans) modellari: qor uyumlari, toshli qor, qor to'pi. Bo'lmasa - oddiy qiya qatlamlar ko'rinadi.
 	auto LoadSM = [](const TCHAR* Path) { return LoadObject<UStaticMesh>(nullptr, Path); };
-	UStaticMesh* EmbankA = LoadSM(TEXT("/Game/Fab/Megascans/3D/Snow_Embankment_uhvjae0fa/Medium/uhvjae0fa_tier_2/StaticMeshes/uhvjae0fa_tier_2.uhvjae0fa_tier_2"));
-	UStaticMesh* EmbankB = LoadSM(TEXT("/Game/Fab/Megascans/3D/Snow_Embankment_uhqffeyfa/Raw/uhqffeyfa_tier_0/StaticMeshes/uhqffeyfa_tier_0.uhqffeyfa_tier_0"));
 	UStaticMesh* SnowPile = LoadSM(TEXT("/Game/Fab/Megascans/3D/Snow_Pile_xgxhcjxqx/Medium/xgxhcjxqx_tier_2/StaticMeshes/xgxhcjxqx_tier_2.xgxhcjxqx_tier_2"));
 	UStaticMesh* RockySnow = LoadSM(TEXT("/Game/Fab/Megascans/3D/Rocky_Snow_Pile_xfroec0qx/Raw/xfroec0qx_tier_0/StaticMeshes/xfroec0qx_tier_0.xfroec0qx_tier_0"));
 	UStaticMesh* SnowyRocks = LoadSM(TEXT("/Game/Fab/Megascans/3D/Snowy_Rocks_Pile_vcykbjsva/Medium/vcykbjsva_tier_2/StaticMeshes/vcykbjsva_tier_2.vcykbjsva_tier_2"));
-	if (!EmbankB) { EmbankB = EmbankA; }
-	const bool bDressDrain = EmbankA != nullptr;
-	UE_LOG(LogTemp, Display, TEXT("BURGUT_DRAIN Megascans: uyumA=%d uyumB=%d qor=%d toshliQor=%d toshlar=%d"),
-		EmbankA ? 1 : 0, EmbankB ? 1 : 0, SnowPile ? 1 : 0, RockySnow ? 1 : 0, SnowyRocks ? 1 : 0);
+	const bool bDressDrain = SnowPile != nullptr && RockySnow != nullptr;
+	UE_LOG(LogTemp, Display, TEXT("BURGUT_DRAIN Megascans: qor=%d toshliQor=%d toshlar=%d"), SnowPile ? 1 : 0, RockySnow ? 1 : 0, SnowyRocks ? 1 : 0);
 	// Modelni berilgan qutiga moslab qo'yish: pastki markazi BottomM nuqtada, o'lchami SizeM (m), uzun tomoni mahalliy Y bo'ylab.
 	auto Dress = [this](const TCHAR* Name, UStaticMesh* M, const FVector& BottomM, const FVector& SizeM, float ExtraYaw)
 	{
@@ -2712,7 +2708,11 @@ void ABurgutGreybox::BuildDrainTunnel()
 			Yaw += 90.f;
 			Ext = FVector(Ext.Y, Ext.X, Ext.Z);
 		}
-		const FVector Scale(SizeM.X * 100.f / FMath::Max(Ext.X, 1.f), SizeM.Y * 100.f / FMath::Max(Ext.Y, 1.f), SizeM.Z * 100.f / FMath::Max(Ext.Z, 1.f));
+		FVector Scale(SizeM.X * 100.f / FMath::Max(Ext.X, 1.f), SizeM.Y * 100.f / FMath::Max(Ext.Y, 1.f), SizeM.Z * 100.f / FMath::Max(Ext.Z, 1.f));
+		// Model shaklini buzmaslik uchun o'qlar bo'yicha masshtab farqi 1,6 martadan oshmaydi (cho'zilgan "varaq" bo'lmasin).
+		const float Mid = (Scale.X + Scale.Y + Scale.Z) / 3.f;
+		Scale = FVector(FMath::Clamp(Scale.X, Mid / 1.6f, Mid * 1.6f), FMath::Clamp(Scale.Y, Mid / 1.6f, Mid * 1.6f), FMath::Clamp(Scale.Z, Mid / 1.6f, Mid * 1.6f));
+		UE_LOG(LogTemp, Display, TEXT("BURGUT_DRAIN_DRESS %s model=%s o'lcham=%s sm masshtab=%s"), Name, *M->GetName(), *B.GetSize().ToString(), *Scale.ToString());
 		const FVector MeshScale = (FMath::IsNearlyEqual(FMath::Fmod(Yaw - ExtraYaw, 180.f), 90.f, 1.f)) ? FVector(Scale.Y, Scale.X, Scale.Z) : Scale;
 		const FRotator Rot(0.f, Yaw, 0.f);
 		const FVector PivotToBottom = Rot.RotateVector(FVector(B.GetCenter().X, B.GetCenter().Y, B.Min.Z) * MeshScale);
@@ -2779,18 +2779,25 @@ void ABurgutGreybox::BuildDrainTunnel()
 			for (int32 j = 1; j < SegY.Num(); ++j) { if (FMath::Abs(SegY[j] - Y) < FMath::Abs(SegY[Best] - Y)) { Best = j; } }
 			return SegZ.Num() ? SegZ[Best] : 0.f;
 		};
+		// Quvur ustida: yumaloq qor uyumlari bir-birini yopib turadi (har 3,5 m da), orasida toshli qor.
 		int32 k = 0;
-		for (float Y = PW + 1.f; Y < OuterY - 0.5f; Y += 5.5f, ++k)
+		for (float Y = PW + 2.f; Y < OuterY - 2.8f; Y += 3.5f, ++k)   // og'iz oldini to'smasin
 		{
-			const float Len = FMath::Min(6.5f, OuterY - Y + 0.5f);
-			Dress(TEXT("Culvert_DressMound"), (k % 2) ? EmbankB : EmbankA, FVector(AxisX, Y + Len * 0.5f, SegGroundZ(Y + Len * 0.5f) - 0.35f), FVector(6.8f, Len + 1.f, 2.5f), (k % 2) ? 180.f : 0.f);
+			Dress(TEXT("Culvert_DressMound"), SnowPile, FVector(AxisX + ((k % 2) ? 0.4f : -0.4f), Y, SegGroundZ(Y) - 0.4f), FVector(6.5f, 5.f, 2.6f), k * 67.f);
+			if (k % 3 == 1 && RockySnow)
+			{
+				Dress(TEXT("Culvert_DressRocks"), RockySnow, FVector(AxisX + ((k % 2) ? 3.f : -3.f), Y, SegGroundZ(Y) - 0.3f), FVector(2.2f, 2.2f, 1.4f), k * 41.f);
+			}
 		}
+		// Jarlik yonbag'irlari: toshli qor va qor bosgan toshlar (to'qnashuvni ko'rinmas qatlamlar beradi).
 		for (const float Side : { -1.f, 1.f })
 		{
-			Dress(TEXT("Culvert_DressBerm"), EmbankA, FVector(AxisX + Side * 4.3f, OuterY + 3.f, BermZ - 0.4f), FVector(5.f, 6.f, 2.4f), Side > 0.f ? 180.f : 0.f);
-			Dress(TEXT("Culvert_DressBerm"), EmbankB, FVector(AxisX + Side * 4.3f, OuterY + 8.f, BermZ - 0.4f), FVector(5.f, 5.f, 2.f), Side > 0.f ? 0.f : 180.f);
-			Dress(TEXT("Culvert_DressRocks"), RockySnow, FVector(AxisX + Side * 2.6f, OuterY + 0.9f, OuterZ - 0.2f), FVector(1.8f, 1.8f, 1.3f), Side * 40.f);
-			Dress(TEXT("Culvert_DressRocks"), SnowyRocks, FVector(AxisX + Side * 2.4f, OuterY + 3.2f, OuterZ - 0.15f), FVector(1.4f, 1.6f, 0.8f), Side * 70.f);
+			for (int32 j = 0; j < 3; ++j)
+			{
+				UStaticMesh* M = (j % 2 == 0) ? RockySnow : SnowPile;
+				Dress(TEXT("Culvert_DressBerm"), M, FVector(AxisX + Side * 4.4f, OuterY + 1.8f + j * 3.3f, BermZ - 0.35f), FVector(4.f, 3.8f, 2.3f), Side * 30.f + j * 80.f);
+			}
+			Dress(TEXT("Culvert_DressRocks"), SnowyRocks, FVector(AxisX + Side * 2.5f, OuterY + 1.2f, OuterZ - 0.15f), FVector(1.3f, 1.4f, 0.7f), Side * 70.f);
 		}
 		Dress(TEXT("Culvert_DressCap"), SnowPile, FVector(AxisX, OuterY + 0.1f, OuterZ + 1.95f), FVector(4.f, 1.4f, 0.6f), 0.f);
 	}
@@ -2812,11 +2819,24 @@ void ABurgutGreybox::BuildDrainTunnel()
 
 	// Zanglagan panjara (tashqi og'izda): kesilmaguncha yo'lni to'sadi.
 	GratePosM = FVector2D(AxisX, OuterY + 0.6f);
+	// Panjara: ko'rinmas to'siq (yo'lni to'sadi) + zanglagan temir chiviqlar (orasidan qorong'i tunnel ko'rinadi).
 	GrateComp = AddBox(TEXT("Culvert_Grate"), FVector(AxisX, OuterY + 0.4f, OuterZ + 0.6f), FVector(1.6f, 0.08f, 1.2f));
-	Tint(GrateComp, FLinearColor(0.25f, 0.12f, 0.06f));
-	for (int32 b = -3; b <= 3; ++b)   // vertikal temir chiviqlar
+	GrateComp->SetVisibility(false);
+	UMaterialInterface* RustMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Fab/Megascans/3D/Military_Trenches_Wire_Barbed_Set_zjtmfhciy/Raw/SM_zjtmfhciy_tier_0/Materials/MI_zjtmfhciy.MI_zjtmfhciy"));
+	auto Bar = [&](const FVector& C, const FVector& S)
 	{
-		Tint(AddBox(TEXT("Culvert_GrateBar"), FVector(AxisX + b * 0.22f, OuterY + 0.46f, OuterZ + 0.6f), FVector(0.04f, 0.04f, 1.2f)), FLinearColor(0.2f, 0.09f, 0.04f));
+		UStaticMeshComponent* B = AddBox(TEXT("Culvert_GrateBar"), C, S);
+		Tint(B, FLinearColor(0.2f, 0.09f, 0.04f));
+		Mat(B, RustMat);
+		B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	};
+	for (int32 b = -3; b <= 3; ++b)   // vertikal chiviqlar
+	{
+		Bar(FVector(AxisX + b * 0.22f, OuterY + 0.42f, OuterZ + 0.6f), FVector(0.05f, 0.05f, 1.2f));
+	}
+	for (const float Hz : { 0.15f, 0.6f, 1.05f })   // gorizontal tasmalar
+	{
+		Bar(FVector(AxisX, OuterY + 0.38f, OuterZ + Hz), FVector(1.6f, 0.04f, 0.07f));
 	}
 
 	// Qor jarligi: og'izga olib boradigan 10 m lik yo'lak, ikki tomonida 2,2 m qor uyumi (minoradan ko'rinmaydi).
@@ -2845,9 +2865,9 @@ void ABurgutGreybox::SetGrateCut(bool bCut)
 	{
 		if (C && (C == GrateComp || C->GetName().StartsWith(TEXT("Culvert_GrateBar"))))
 		{
-			C->SetVisibility(!bCut);
+			C->SetVisibility(!bCut && C != GrateComp);
 			C->SetHiddenInGame(bCut);
-			C->SetCollisionEnabled(bCut ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+			C->SetCollisionEnabled((bCut || C != GrateComp) ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 		}
 	}
 }
