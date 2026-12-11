@@ -289,6 +289,8 @@ private:
 	void ToggleCrouch();
 	void JumpPressed();
 	void ToggleMap();
+	/** F9: sinov rejimi - dushmanlar qahramonni ko'rmaydi (binolar ichini ko'rib chiqish uchun). */
+	void ToggleTestPassive();
 	void Interact();
 	ABurgutGuard* FindBody(bool bUnlootedOnly) const;
 	void UpdateDraggedBody();

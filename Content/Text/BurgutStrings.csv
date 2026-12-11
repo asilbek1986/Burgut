@@ -220,3 +220,6 @@
 "[E] bosib turing - panjara kesilmoqda %d%%","[E] удерживайте - решётка режется %d%%","[E] hold - cutting the grate %d%%"
 "Panjaradan uzoqlashdingiz - kesish uzildi","Вы отошли от решётки - резка прервана","You moved away from the grate - cutting stopped"
 "Panjara kesildi. Cho'kib (C) tunnel orqali bazaga kiring","Решётка перерезана. Пригнитесь (C) и пройдите в базу через тоннель","Grate cut. Crouch (C) and enter the base through the tunnel"
+"SINOV REJIMI: dushmanlar sizni ko'rmaydi (F9 - o'chirish)","РЕЖИМ ТЕСТА: враги вас не видят (F9 - выключить)","TEST MODE: enemies cannot see you (F9 - off)"
+"Sinov rejimi o'chirildi - dushmanlar yana ko'radi","Режим теста выключен - враги снова видят","Test mode off - enemies can see you again"
+"SINOV REJIMI (F9): dushmanlar ko'rmaydi","РЕЖИМ ТЕСТА (F9): враги не видят","TEST MODE (F9): enemies cannot see"

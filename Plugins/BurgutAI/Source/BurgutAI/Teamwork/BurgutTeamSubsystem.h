@@ -48,6 +48,9 @@ public:
 	/** Ikki aktyor bir-biriga dushmanmi. */
 	static bool AreHostile(const AActor* A, const AActor* B);
 
+	/** Sinov rejimi (F9): dushmanlar qahramonlarni ko'rmaydi, eshitmaydi, hujum qilmaydi. */
+	static bool bTestIgnoreHeroes;
+
 	/** Qulay chaqiruv: dunyodan subsistemani olib, shovqin haqida xabar beradi. */
 	static void ReportNoiseInWorld(UWorld* World, const FVector& Location, EBurgutNoiseType Type, AActor* NoiseInstigator);
 

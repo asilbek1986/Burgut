@@ -59,10 +59,16 @@ bool UBurgutTeamSubsystem::IsActorAlive(const AActor* Actor)
 	return true;
 }
 
+bool UBurgutTeamSubsystem::bTestIgnoreHeroes = false;
+
 bool UBurgutTeamSubsystem::AreHostile(const AActor* A, const AActor* B)
 {
 	const EBurgutTeam TA = GetActorTeam(A);
 	const EBurgutTeam TB = GetActorTeam(B);
+	if (bTestIgnoreHeroes && (TA == EBurgutTeam::Heroes || TB == EBurgutTeam::Heroes))
+	{
+		return false;
+	}
 	return TA != EBurgutTeam::Neutral && TB != EBurgutTeam::Neutral && TA != TB;
 }
 

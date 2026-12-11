@@ -66,6 +66,8 @@ public:
 	void SetDeskWeapon(const FVector& WorldLocation, const FRotator& WorldRotation);
 	/** Kresloda o'tiradi (Mixamo "Typing" animatsiyasi Swat qiyofasida); trevogada turadi. */
 	void SetSeated(bool bInSeated);
+	/** Sinov rejimi (F9) yoqilganda: trevoga va shubha tushiriladi. */
+	void CalmDownForTest() { if (State == EBurgutGuardState::Alert || State == EBurgutGuardState::Suspicious) { State = EBurgutGuardState::Patrol; } Suspicion = 0.f; IntruderSpottedTime = -1.0; }
 
 	/** Juft patrul: bAsFollower bo'lsa sherigining ortidan yuradi. Sherigi jim yo'qolsa, ~6 soniyada sezadi va borib tekshiradi. */
 	void SetPartner(ABurgutGuard* Other, bool bAsFollower);

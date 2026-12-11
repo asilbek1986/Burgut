@@ -138,9 +138,10 @@ void ABurgutEnemyBase::Tick(float DeltaSeconds)
 	// Qahramon o'zgargan bo'lishi mumkin (ikki qahramon navbat bilan o'ynaladi).
 	if (APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0))
 	{
-		if (PerceptionComponent->GetTarget() != PlayerPawn)
+		APawn* Wanted = UBurgutTeamSubsystem::bTestIgnoreHeroes ? nullptr : PlayerPawn;   // sinov rejimi: qahramonni ko'rmaydi
+		if (PerceptionComponent->GetTarget() != Wanted)
 		{
-			PerceptionComponent->SetTarget(PlayerPawn);
+			PerceptionComponent->SetTarget(Wanted);
 		}
 	}
 

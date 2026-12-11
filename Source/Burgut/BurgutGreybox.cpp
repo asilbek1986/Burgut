@@ -602,6 +602,9 @@ void ABurgutGreybox::BeginPlay()
 		}
 	}
 
+	// -BurgutPassive: o'yin sinov rejimida boshlanadi (F9 bilan ham yoqiladi/o'chiriladi).
+	UBurgutTeamSubsystem::bTestIgnoreHeroes = FParse::Param(FCommandLine::Get(), TEXT("BurgutPassive"));
+
 	// C yo'l: drenaj tunneli (yer sathi notekis - shuning uchun o'yin boshida quriladi).
 	BuildDrainTunnel();
 	// Binolar ichi: jihozlar (bino pollari va stollar sathi nur bilan topiladi).
@@ -1831,6 +1834,7 @@ void ABurgutGreybox::UpdateCameras(float DeltaSeconds, ABurgutCharacter* Hero)
 	}
 
 	// 1,5 soniya ko'rsa - trevoga.
+	bSeen = bSeen && !UBurgutTeamSubsystem::bTestIgnoreHeroes;   // sinov rejimi (F9)
 	CameraDetect = bSeen ? CameraDetect + DeltaSeconds / 1.5f : FMath::Max(0.f, CameraDetect - DeltaSeconds * 0.5f);
 	if (CameraDetect >= 1.f)
 	{

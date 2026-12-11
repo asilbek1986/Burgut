@@ -351,7 +351,7 @@ void ABurgutGuard::UpdateAwareness(float DeltaSeconds)
 
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	const ABurgutCharacter* Hero = Cast<ABurgutCharacter>(Player);
-	const bool bPlayerAlive = Player && !(Hero && Hero->IsDead());
+	const bool bPlayerAlive = Player && !(Hero && Hero->IsDead()) && !UBurgutTeamSubsystem::bTestIgnoreHeroes;
 
 	if (bPlayerAlive)
 	{
@@ -378,7 +378,7 @@ void ABurgutGuard::UpdateAwareness(float DeltaSeconds)
 
 		// Orqada juda yaqin tik turgan odamni sekin sezadi (nafas, kiyim shitirlashi) - taxminan 1 soniyada shubhalanib o'giriladi.
 		// Cho'kib yaqinlashgan agentni sezmaydi: orqadan sezdirmay zararsizlantirish shu.
-		if (!bSeesPlayer && Hero && !Hero->bIsCrouched && FVector::Dist(Hero->GetActorLocation(), GetActorLocation()) < 130.f)
+		if (!bSeesPlayer && Hero && !Hero->bIsCrouched && !UBurgutTeamSubsystem::bTestIgnoreHeroes && FVector::Dist(Hero->GetActorLocation(), GetActorLocation()) < 130.f)
 		{
 			LastKnownLocation = Hero->GetActorLocation();
 			Suspicion = FMath::Min(0.9f, Suspicion + 0.5f * DeltaSeconds);
@@ -420,8 +420,8 @@ void ABurgutGuard::UpdateAwareness(float DeltaSeconds)
 		}
 	}
 
-	// Sherigining jasadini ko'rsa - trevoga.
-	for (TActorIterator<ABurgutGuard> It(GetWorld()); It; ++It)
+	// Sherigining jasadini ko'rsa - trevoga (sinov rejimida - yo'q).
+	for (TActorIterator<ABurgutGuard> It(GetWorld()); It && !UBurgutTeamSubsystem::bTestIgnoreHeroes; ++It)
 	{
 		ABurgutGuard* Other = *It;
 		if (Other != this && Other->State == EBurgutGuardState::Dead && !Other->bBodyDiscovered)
@@ -469,6 +469,10 @@ void ABurgutGuard::UpdateAwareness(float DeltaSeconds)
 	}
 
 	// Holat o'zgarishlari.
+	if (UBurgutTeamSubsystem::bTestIgnoreHeroes && State != EBurgutGuardState::Alert)
+	{
+		Suspicion = 0.f;   // sinov rejimi: shubha yig'ilmaydi
+	}
 	if (State != EBurgutGuardState::Alert && Suspicion >= 1.f)
 	{
 		BecomeAlert(true);
@@ -497,7 +501,7 @@ void ABurgutGuard::UpdateAwareness(float DeltaSeconds)
 
 void ABurgutGuard::HearNoise(const FVector& Location, bool bGunshot)
 {
-	if (State == EBurgutGuardState::Dead)
+	if (State == EBurgutGuardState::Dead || UBurgutTeamSubsystem::bTestIgnoreHeroes)
 	{
 		return;
 	}
@@ -618,6 +622,7 @@ void ABurgutGuard::BecomeAlert(bool bUseRadio)
 	if (!bWasAlert)
 	{
 		UE_LOG(LogTemp, Display, TEXT("BURGUT_ALERT %s trevogada (ko'ryapti=%d, ratsiya=%d)"), *GetName(), bSeesPlayer ? 1 : 0, bUseRadio ? 1 : 0);
+
 	}
 	State = EBurgutGuardState::Alert;
 	BreakPhase = 0;   // dam olayotgan bo'lsa ham darhol chiqadi
@@ -1172,7 +1177,10 @@ float ABurgutGuard::TakeDamage(float DamageAmount, FDamageEvent const& DamageEve
 		{
 			LastKnownLocation = DamageCauser->GetActorLocation();
 		}
-		BecomeAlert(true);
+		if (!UBurgutTeamSubsystem::bTestIgnoreHeroes)
+		{
+			BecomeAlert(true);
+		}
 		if (HitAnim && GetMesh()->GetSkeletalMeshAsset())
 		{
 			GetMesh()->PlayAnimation(HitAnim, false);

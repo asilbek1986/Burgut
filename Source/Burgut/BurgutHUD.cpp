@@ -1,4 +1,5 @@
 #include "BurgutHUD.h"
+#include "BurgutTeamSubsystem.h"
 #include "BurgutText.h"
 
 #include "AmmoComponent.h"
@@ -367,6 +368,16 @@ void ABurgutHUD::DrawHUD()
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), BarX, 60.f, BarW, 10.f);
 		DrawRect(FLinearColor(1.f, 0.8f, 0.1f, 0.9f), BarX, 60.f, BarW * MaxSuspicion, 10.f);
 		DrawText(BT(TEXT("Shubha")), FLinearColor(1.f, 0.85f, 0.3f), BarX, 34.f, nullptr, 1.1f);
+	}
+
+	// Sinov rejimi yozuvi eng oxirida chiziladi - boshqa panellar ustidan ko'rinsin.
+	if (UBurgutTeamSubsystem::bTestIgnoreHeroes)
+	{
+		const FString Text = BT(TEXT("SINOV REJIMI (F9): dushmanlar ko'rmaydi"));
+		float TextW = 0.f, TextH = 0.f;
+		GetTextSize(Text, TextW, TextH, nullptr, 1.2f);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), 30.f, 90.f, TextW + 20.f, TextH + 8.f);
+		DrawText(Text, FLinearColor(1.f, 0.3f, 0.25f), 40.f, 94.f, nullptr, 1.2f);
 	}
 }
 

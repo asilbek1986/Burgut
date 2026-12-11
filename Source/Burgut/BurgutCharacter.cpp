@@ -14,6 +14,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "BurgutGrenade.h"
 #include "BurgutGuard.h"
+#include "BurgutTeamSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -249,6 +250,7 @@ void ABurgutCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	FInputKeyBinding& SpaceBinding = PlayerInputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ABurgutCharacter::JumpPressed);
 	SpaceBinding.bExecuteWhenPaused = true;
 	PlayerInputComponent->BindKey(EKeys::M, IE_Pressed, this, &ABurgutCharacter::ToggleMap);
+	PlayerInputComponent->BindKey(EKeys::F9, IE_Pressed, this, &ABurgutCharacter::ToggleTestPassive);
 	PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &ABurgutCharacter::Interact);
 
 	PlayerInputComponent->BindKey(EKeys::H, IE_Pressed, this, &ABurgutCharacter::UseBandage);
@@ -471,6 +473,20 @@ void ABurgutCharacter::JumpPressed()
 	{
 		Jump();
 	}
+}
+
+void ABurgutCharacter::ToggleTestPassive()
+{
+	UBurgutTeamSubsystem::bTestIgnoreHeroes = !UBurgutTeamSubsystem::bTestIgnoreHeroes;
+	if (UBurgutTeamSubsystem::bTestIgnoreHeroes)
+	{
+		// Trevogadagi soqchilar ham tinchlanadi.
+		for (TActorIterator<ABurgutGuard> It(GetWorld()); It; ++It)
+		{
+			It->CalmDownForTest();
+		}
+	}
+	ShowStatus(UBurgutTeamSubsystem::bTestIgnoreHeroes ? BT(TEXT("SINOV REJIMI: dushmanlar sizni ko'rmaydi (F9 - o'chirish)")) : BT(TEXT("Sinov rejimi o'chirildi - dushmanlar yana ko'radi")), 3.f);
 }
 
 void ABurgutCharacter::ToggleMap()
