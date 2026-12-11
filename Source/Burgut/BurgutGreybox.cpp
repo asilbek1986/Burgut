@@ -604,6 +604,7 @@ void ABurgutGreybox::BeginPlay()
 
 	// -BurgutPassive: o'yin sinov rejimida boshlanadi (F9 bilan ham yoqiladi/o'chiriladi).
 	UBurgutTeamSubsystem::bTestIgnoreHeroes = FParse::Param(FCommandLine::Get(), TEXT("BurgutPassive"));
+	UE_LOG(LogTemp, Display, TEXT("BURGUT_TESTMODE boshlanishda=%d"), UBurgutTeamSubsystem::bTestIgnoreHeroes ? 1 : 0);
 
 	// C yo'l: drenaj tunneli (yer sathi notekis - shuning uchun o'yin boshida quriladi).
 	BuildDrainTunnel();

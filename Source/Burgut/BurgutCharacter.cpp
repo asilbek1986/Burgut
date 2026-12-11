@@ -478,6 +478,7 @@ void ABurgutCharacter::JumpPressed()
 void ABurgutCharacter::ToggleTestPassive()
 {
 	UBurgutTeamSubsystem::bTestIgnoreHeroes = !UBurgutTeamSubsystem::bTestIgnoreHeroes;
+	UE_LOG(LogTemp, Display, TEXT("BURGUT_TESTMODE F9 -> %d"), UBurgutTeamSubsystem::bTestIgnoreHeroes ? 1 : 0);
 	if (UBurgutTeamSubsystem::bTestIgnoreHeroes)
 	{
 		// Trevogadagi soqchilar ham tinchlanadi.

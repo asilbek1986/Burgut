@@ -64,14 +64,15 @@ ABurgutGuard::ABurgutGuard()
 
 	Flashlight = CreateDefaultSubobject<USpotLightComponent>(TEXT("Flashlight"));
 	Flashlight->SetupAttachment(GetCapsuleComponent());
-	Flashlight->SetRelativeLocation(FVector(20.f, 15.f, 45.f));
+	Flashlight->SetRelativeLocation(FVector(40.f, 15.f, 45.f));   // tanadan oldinda - o'z qo'li soya tashlamasin
 	Flashlight->SetRelativeRotation(FRotator(-8.f, 0.f, 0.f));
 	Flashlight->SetIntensityUnits(ELightUnits::Candelas);
 	Flashlight->SetIntensity(300.f);
 	Flashlight->SetAttenuationRadius(1500.f);
 	Flashlight->SetInnerConeAngle(12.f);
 	Flashlight->SetOuterConeAngle(22.f);
-	Flashlight->SetCastShadows(false);
+	// Soya tashlaydi: aks holda nur devor va tomdan o'tib, bino ichida ko'rinib qoladi.
+	Flashlight->SetCastShadows(true);
 	Flashlight->SetVisibility(false);
 
 	// Haqiqiy odam modeli (Manny), avtomatli yurish animatsiyalari va qo'lida AK-47.
