@@ -604,6 +604,8 @@ void ABurgutGreybox::BeginPlay()
 
 	// C yo'l: drenaj tunneli (yer sathi notekis - shuning uchun o'yin boshida quriladi).
 	BuildDrainTunnel();
+	// Binolar ichi: jihozlar (bino pollari va stollar sathi nur bilan topiladi).
+	DressCameraRoom();
 
 	// Radar posti (bo'lsa): uni o'chirmaguncha vertolyot chaqirib bo'lmaydi.
 	for (TActorIterator<ABurgutRadar> It(GetWorld()); It; ++It)
@@ -685,7 +687,13 @@ void ABurgutGreybox::BeginPlay()
 		SpawnPostGuard(FVector(36.3f, 67.5f, 10.4f), 242.f, 60.f, 40.f, 12.f);
 
 		// 8. Kamera navbatchisi (kamera xonasida, eshikka qarab o'tiradi). U o'lsa, kameralar hech kimga ko'rinmaydi.
-		CameraOperator = SpawnPostGuard(FVector(3.3f, 46.f, 1.f), 0.f, 30.f, 15.f, 6.f);   // monitorlarga qarab, eshik orqasida
+		CameraOperator = SpawnPostGuard(FVector(3.4f, 47.6f, 1.f), 0.f, 30.f, 15.f, 6.f);   // kreslo oldida, monitorlarga qarab
+		if (ABurgutGuard* Op = CameraOperator.Get())
+		{
+			// Tinch paytda qurolsiz: miltiq pult stolining chap chetida yotadi (trevogada oladi).
+			const float DeskZ = InteriorFloorZ(4.95f, 46.2f, 2.6f);
+			Op->SetDeskWeapon(ToWorld(FVector(4.95f, 46.2f, DeskZ + 0.04f)), GetActorRotation() + FRotator(0.f, 80.f, 90.f));
+		}
 
 		// 9-10. Evakuatsiya yo'lidagi patrullar (faqat tog'-manzarada; nuqtalar dunyo metrlarida,
 		// yo'laklari ABurgutForest::ClearLanesM da daraxtsiz qoldirilgan).
@@ -1224,6 +1232,51 @@ void ABurgutGreybox::StartSelfShots()
 		}
 		GetWorldTimerManager().SetTimer(H3, FTimerDelegate::CreateWeakLambda(this, []() { FGenericPlatformMisc::RequestExit(false); }), 25.f, false);
 		return;
+	}
+	// -BurgutViews="x,y,z,yaw;x,y,z,yaw;..." (mahalliy metr, yaw: 0 = shimol, 90 = sharq): har 2,5 s da bitta ko'rinish
+	// skrinshoti (Saved/View_N.png). Binolar ichini jihozlashda tekshirish uchun.
+	{
+		FString ViewsStr;
+		if (FParse::Value(FCommandLine::Get(), TEXT("BurgutViews="), ViewsStr, false))
+		{
+			TArray<FString> Views;
+			ViewsStr.ParseIntoArray(Views, TEXT(";"));
+			for (int32 v = 0; v < Views.Num(); ++v)
+			{
+				TArray<FString> P;
+				Views[v].ParseIntoArray(P, TEXT(","));
+				if (P.Num() < 4)
+				{
+					continue;
+				}
+				const FVector PosM(FCString::Atof(*P[0]), FCString::Atof(*P[1]), FCString::Atof(*P[2]));
+				const float YawRad = FMath::DegreesToRadians(FCString::Atof(*P[3]));
+				const float T = 17.f + v * 2.5f;
+				FTimerHandle H1, H2;
+				GetWorldTimerManager().SetTimer(H1, FTimerDelegate::CreateWeakLambda(this, [this, PosM, YawRad]()
+				{
+					if (ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+					{
+						const FVector W = ToWorld(PosM);
+						const FVector Look = ToWorld(PosM + FVector(FMath::Cos(YawRad), FMath::Sin(YawRad), 0.f) * 5.f);
+						Hero->SetActorLocation(W, false, nullptr, ETeleportType::TeleportPhysics);
+						const FRotator Face = (Look - W).GetSafeNormal2D().Rotation();
+						Hero->SetActorRotation(Face);
+						if (AController* C = Hero->GetController())
+						{
+							C->SetControlRotation(FRotator(-8.f, Face.Yaw, 0.f));
+						}
+					}
+				}), T, false);
+				GetWorldTimerManager().SetTimer(H2, FTimerDelegate::CreateWeakLambda(this, [v]()
+				{
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("View_%d.png"), v + 1), false, false);
+				}), T + 1.8f, false);
+			}
+			FTimerHandle HQ;
+			GetWorldTimerManager().SetTimer(HQ, FTimerDelegate::CreateWeakLambda(this, []() { FGenericPlatformMisc::RequestExit(false); }), 17.f + Views.Num() * 2.5f + 1.f, false);
+			return;
+		}
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutDrainTest")))
 	{

@@ -62,6 +62,9 @@ public:
 	void SetStationary(float ScanYawDeg, float ScanHalfAngleDeg);
 	bool IsStationary() const { return bStationary; }
 
+	/** Navbatchi (kamera operatori): tinch paytda qurolsiz, miltiq stolda yotadi; trevogada miltiqni oladi. */
+	void SetDeskWeapon(const FVector& WorldLocation, const FRotator& WorldRotation);
+
 	/** Juft patrul: bAsFollower bo'lsa sherigining ortidan yuradi. Sherigi jim yo'qolsa, ~6 soniyada sezadi va borib tekshiradi. */
 	void SetPartner(ABurgutGuard* Other, bool bAsFollower);
 	bool HasPartner() const { return Partner.IsValid(); }
@@ -161,6 +164,11 @@ protected:
 	/** Qo'ldagi AK-47. */
 	UPROPERTY(VisibleAnywhere, Category = "Burgut")
 	TObjectPtr<UStaticMeshComponent> Rifle;
+
+	/** Stolda yotgan miltiq (faqat navbatchida). */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> DeskRifle;
+	void UpdateDeskWeapon();
 
 	/** Qo'l fonari (tunda yoqiladi). */
 	UPROPERTY(VisibleAnywhere, Category = "Burgut")

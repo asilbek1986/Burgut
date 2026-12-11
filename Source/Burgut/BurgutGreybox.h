@@ -279,6 +279,15 @@ private:
 
 	/** C yo'l: sharqiy panjara ostidan o'tadigan drenaj tunneli (BeginPlay'da, yer sathiga qarab quriladi). */
 	void BuildDrainTunnel();
+
+	// Binolar ichi (BurgutInteriors.cpp).
+	void DressCameraRoom();
+	float InteriorFloorZ(float XM, float YM, float FromZM) const;
+	UStaticMeshComponent* InteriorBlock(const TCHAR* Name, const FVector& BottomCenterM, const FVector& SizeM, const FLinearColor& Color, float YawDeg, bool bCollide);
+	UStaticMeshComponent* InteriorProp(const TCHAR* MeshPath, const FVector& BottomCenterM, float YawDeg, float HeightM, bool bCollide = false);
+	void InteriorText(const FString& Text, const FVector& PosM, float YawDeg, float SizeCm, const FColor& Color);
+	void InteriorChair(const FVector& BottomM, float YawDeg);
+	void InteriorShelf(const FVector& BottomM, float YawDeg, int32 Seed);
 	void SetGrateCut(bool bCut);
 	void StartDrainTest();
 	/** Tunnelning tashqi og'zidagi panjara (E bosib turib 5 s da kesiladi). */

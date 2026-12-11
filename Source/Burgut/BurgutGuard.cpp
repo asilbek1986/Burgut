@@ -272,6 +272,7 @@ void ABurgutGuard::Tick(float DeltaSeconds)
 	UpdateAwareness(DeltaSeconds);
 	UpdateBehavior(DeltaSeconds);
 	UpdateLocomotionAnim(DeltaSeconds);
+	UpdateDeskWeapon();
 	UpdateColor();
 
 	// Qadam tovushi: o'yinchi soqchini ko'rmasdan oldin eshitishi mumkin.
@@ -1433,4 +1434,42 @@ void ABurgutGuard::UpdateColor()
 	}
 
 	BodyMaterial->SetVectorParameterValue(TEXT("Color"), Color);
+}
+
+void ABurgutGuard::SetDeskWeapon(const FVector& WorldLocation, const FRotator& WorldRotation)
+{
+	if (!Rifle || !Rifle->GetStaticMesh())
+	{
+		return;
+	}
+	if (!DeskRifle)
+	{
+		DeskRifle = NewObject<UStaticMeshComponent>(this, TEXT("DeskRifle"));
+		DeskRifle->SetStaticMesh(Rifle->GetStaticMesh());
+		DeskRifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		DeskRifle->SetUsingAbsoluteLocation(true);
+		DeskRifle->SetUsingAbsoluteRotation(true);
+		DeskRifle->SetupAttachment(GetRootComponent());
+		DeskRifle->RegisterComponent();
+	}
+	DeskRifle->SetWorldLocationAndRotation(WorldLocation, WorldRotation);
+	UpdateDeskWeapon();
+}
+
+void ABurgutGuard::UpdateDeskWeapon()
+{
+	if (!DeskRifle)
+	{
+		return;
+	}
+	// Trevogada (yoki o'lganda - jasad yonida miltiq bo'lmaydi) miltiq qo'lda, aks holda stolda.
+	const bool bArmed = State == EBurgutGuardState::Alert;
+	if (Rifle && Rifle->IsVisible() != bArmed)
+	{
+		Rifle->SetVisibility(bArmed);
+	}
+	if (DeskRifle->IsVisible() == bArmed)
+	{
+		DeskRifle->SetVisibility(!bArmed);
+	}
 }
