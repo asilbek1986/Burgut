@@ -11,6 +11,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimInstance.h"
 #include "DrawDebugHelpers.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "AIController.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "NavigationSystem.h"
@@ -149,7 +151,9 @@ void ABurgutEnemyBase::Tick(float DeltaSeconds)
 		UpdateBehavior(DeltaSeconds);
 	}
 
-	if (bDebugShowAwareness)
+	// Sozlash yozuvi ("Tinch 0%") faqat -BurgutDebugAI bilan: aks holda o'yinda va xarita ustida ko'rinib qoladi.
+	static const bool bDebugCmd = FParse::Param(FCommandLine::Get(), TEXT("BurgutDebugAI"));
+	if (bDebugShowAwareness && bDebugCmd)
 	{
 		static const FColor Colors[] = { FColor::Green, FColor::Yellow, FColor::Red, FColor::Orange, FColor::Black };
 		const FString Text = FString::Printf(TEXT("%s  %d%%"),

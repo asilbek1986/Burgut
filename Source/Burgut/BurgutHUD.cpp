@@ -9,6 +9,8 @@
 #include "BurgutMissionState.h"
 #include "BurgutRadar.h"
 #include "Engine/Canvas.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "EngineUtils.h"
 
 void ABurgutHUD::DrawHUD()
@@ -354,6 +356,72 @@ void ABurgutHUD::DrawHUD()
 	}
 }
 
+UTexture* ABurgutHUD::GetSatelliteImage(const ABurgutGreybox* Base, const FVector2D& CenterM, float HalfExtentM)
+{
+	// Joy yoki masshtab sezilarli o'zgarmagan bo'lsa - eski surat (har kadr suratga olish qimmat).
+	// Kun/tun va o'zgarishlar (o'chgan chiroqlar) ko'rinishi uchun 20 soniyada bir yangilanadi.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (SatTarget && FVector2D::Distance(CenterM, SatCenterM) < 3.f && FMath::Abs(HalfExtentM - SatHalfM) < 3.f && Now - SatTime < 20.0)
+	{
+		return SatTarget;
+	}
+	if (!SatTarget)
+	{
+		SatTarget = NewObject<UTextureRenderTarget2D>(this);
+		SatTarget->RenderTargetFormat = RTF_RGBA8_SRGB;
+		SatTarget->ClearColor = FLinearColor::Black;
+		SatTarget->InitAutoFormat(1024, 1024);
+		SatTarget->UpdateResourceImmediate(true);
+	}
+	if (!SatCapture)
+	{
+		SatCapture = NewObject<USceneCaptureComponent2D>(this, TEXT("SatelliteCapture"));
+		SatCapture->ProjectionType = ECameraProjectionMode::Orthographic;
+		SatCapture->bCaptureEveryFrame = false;
+		SatCapture->bCaptureOnMovement = false;
+		SatCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+		SatCapture->TextureTarget = SatTarget;
+		// Tun: suratni yorqinroq qilamiz (tungi kuzatuv sun'iy yo'ldoshi kabi), tuman va bulutsiz.
+		SatCapture->PostProcessBlendWeight = 1.f;
+		SatCapture->PostProcessSettings.bOverride_AutoExposureMethod = true;
+		SatCapture->PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+		SatCapture->PostProcessSettings.bOverride_AutoExposureBias = true;
+		SatCapture->PostProcessSettings.AutoExposureBias = 0.f;
+		SatCapture->PostProcessSettings.bOverride_VignetteIntensity = true;
+		SatCapture->PostProcessSettings.VignetteIntensity = 0.f;
+		SatCapture->ShowFlags.SetFog(false);
+		SatCapture->ShowFlags.SetVolumetricFog(false);
+		SatCapture->ShowFlags.SetMotionBlur(false);
+		SatCapture->ShowFlags.SetBloom(false);
+		// Yorug'liksiz (asl ranglar): tungi soya va Lumen shovqini bo'lmaydi, kunduzgi sun'iy yo'ldosh surati kabi tiniq.
+		SatCapture->ShowFlags.SetLighting(false);
+		SatCapture->ShowFlags.SetTemporalAA(false);
+		SatCapture->ShowFlags.SetAntiAliasing(false);
+		SatCapture->ShowFlags.SetGlobalIllumination(false);
+		SatCapture->ShowFlags.SetLumenGlobalIllumination(false);
+		SatCapture->ShowFlags.SetLumenReflections(false);
+		SatCapture->ShowFlags.SetAtmosphere(false);
+		SatCapture->ShowFlags.SetCloud(false);
+		SatCapture->ShowFlags.SetParticles(false);
+		SatCapture->ShowFlags.SetEyeAdaptation(false);
+		SatCapture->RegisterComponent();
+	}
+	if (APawn* Pawn = GetOwningPawn())
+	{
+		SatCapture->HiddenActors = { Pawn };   // qahramon suratda ko'rinmasin (xaritada belgi bor)
+	}
+
+	SatCenterM = CenterM;
+	SatHalfM = HalfExtentM;
+	SatTime = Now;
+	SatCapture->OrthoWidth = HalfExtentM * 2.f * 100.f;
+	// Kamera 400 m balandda, pastga qaraydi; suratning "tepasi" - shimol (mahalliy +X), o'ng tomoni - sharq (+Y).
+	const FVector Above = Base->MapToWorld(FVector(CenterM.X, CenterM.Y, 0.f)) + FVector(0.f, 0.f, 40000.f);
+	SatCapture->SetWorldLocationAndRotation(Above, FRotator(-90.f, Base->GetActorRotation().Yaw, 0.f));
+	SatCapture->CaptureScene();
+	return SatTarget;
+}
+
 void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 {
 	UWorld* World = GetWorld();
@@ -367,122 +435,214 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
 
-	// Kvadrat panel, ekran o'rtasida. Xarita 260 x 260 m maydonni ko'rsatadi, shimol tepada.
-	const float Size = FMath::Min(W, H) * 0.82f;
-	const float Left = (W - Size) * 0.5f;
+	// Binolar (Norvegiya modellari bo'yicha, mahalliy metr): xaritada to'liq, to'ldirilgan tom ko'rinishida.
+	struct FFoot { const TCHAR* Label; float MinX, MaxX, MinY, MaxY; FLinearColor Fill; };
+	static const FFoot Foots[] = {
+		{ TEXT("Bosh bino"),     22.3f,  41.3f, -31.5f,  31.5f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },
+		{ nullptr,               22.3f,  32.0f,  15.0f,  31.5f, FLinearColor(0.22f, 0.05f, 0.05f, 1.f) },   // server xonasi
+		{ TEXT("Kazarma"),       -6.15f,  8.15f, -58.5f, -28.5f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },
+		{ TEXT("Generator"),     -6.15f,  8.15f, -12.75f, 12.75f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },
+		{ TEXT("Kamera xonasi"), -6.3f,   8.15f,  28.5f,  58.5f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },
+		{ TEXT("Garaj"),        -35.85f, -22.15f, -58.5f, -28.5f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },
+		{ TEXT("Ombor"),        -36.2f, -22.15f,  29.5f,  57.5f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },
+	};
+
+	// Ko'rinish chegarasi: barcha inshootlar, binolar va o'yinchi sig'adi (+6 m chet). Kvadrat, shimol tepada.
+	FVector2D MinM(1e6f, 1e6f), MaxM(-1e6f, -1e6f);
+	auto Grow = [&](const FVector2D& P) { MinM.X = FMath::Min(MinM.X, P.X); MinM.Y = FMath::Min(MinM.Y, P.Y); MaxM.X = FMath::Max(MaxM.X, P.X); MaxM.Y = FMath::Max(MaxM.Y, P.Y); };
+	for (const FBurgutMapRect& Rect : Base->GetMapRects())
+	{
+		Grow(Rect.CenterM - Rect.SizeM * 0.5f);
+		Grow(Rect.CenterM + Rect.SizeM * 0.5f);
+	}
+	for (const FFoot& F : Foots)
+	{
+		Grow(FVector2D(F.MinX, F.MinY));
+		Grow(FVector2D(F.MaxX, F.MaxY));
+	}
+	{
+		const FVector HeroM = Base->ToLocalMeters(Hero->GetActorLocation());
+		if (FMath::Abs(HeroM.X) < 200.f && FMath::Abs(HeroM.Y) < 200.f)
+		{
+			Grow(FVector2D(HeroM.X, HeroM.Y));
+		}
+	}
+	// 5 m ga yaxlitlanadi: o'yinchi biroz yursa ham sun'iy yo'ldosh surati qayta olinmaydi.
+	const FVector2D CenterM(FMath::GridSnap((MinM.X + MaxM.X) * 0.5f, 5.f), FMath::GridSnap((MinM.Y + MaxM.Y) * 0.5f, 5.f));
+	const float HalfExtentM = FMath::GridSnap(FMath::Clamp(FMath::Max(MaxM.X - MinM.X, MaxM.Y - MinM.Y) * 0.5f + 8.f, 40.f, 200.f), 5.f);
+
+	const float Size = FMath::Min(W, H) * 0.86f;
+	const float Left = (W - Size) * 0.5f - FMath::Min(W, H) * 0.08f;   // o'ngda vazifalar ro'yxatiga joy
 	const float Top = (H - Size) * 0.5f;
-	const float HalfExtentM = 130.f;
 	const float PxPerM = Size / (HalfExtentM * 2.f);
 
 	// Mahalliy metr (X = shimol, Y = sharq) -> ekran pikseli.
 	auto ToScreen = [&](const FVector2D& PosM)
 	{
-		return FVector2D(Left + (PosM.Y + HalfExtentM) * PxPerM, Top + (HalfExtentM - PosM.X) * PxPerM);
+		return FVector2D(Left + (PosM.Y - CenterM.Y + HalfExtentM) * PxPerM, Top + (HalfExtentM - (PosM.X - CenterM.X)) * PxPerM);
+	};
+	// Xarita chetidan tashqaridagi nuqtani chetga qisish (yo'nalish saqlanadi).
+	auto ClampToMap = [&](FVector2D PosM, bool& bOut)
+	{
+		const FVector2D Rel = PosM - CenterM;
+		const float Lim = HalfExtentM - 5.f;
+		const float Far = FMath::Max(FMath::Abs(Rel.X), FMath::Abs(Rel.Y));
+		bOut = Far > Lim;
+		return bOut ? CenterM + Rel * (Lim / Far) : PosM;
 	};
 
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), 0.f, 0.f, W, H);
-	DrawRect(FLinearColor(0.10f, 0.13f, 0.12f, 0.95f), Left, Top, Size, Size);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), 0.f, 0.f, W, H);
+	DrawRect(FLinearColor(0.025f, 0.032f, 0.035f, 1.f), Left, Top, Size, Size);
 
-	// 20 m lik to'r.
-	const FLinearColor GridColor(1.f, 1.f, 1.f, 0.06f);
-	for (float M = -120.f; M <= 120.f; M += 20.f)
+	// Sun'iy yo'ldosh surati (bazaning tepadan haqiqiy ko'rinishi). Bo'lmasa - chizma xarita.
+	UTexture* Sat = GetSatelliteImage(Base, CenterM, HalfExtentM);
+	if (Sat)
 	{
-		const FVector2D A = ToScreen(FVector2D(M, -HalfExtentM));
-		const FVector2D B = ToScreen(FVector2D(M, HalfExtentM));
-		DrawLine(A.X, A.Y, B.X, B.Y, GridColor, 1.f);
-		const FVector2D C = ToScreen(FVector2D(-HalfExtentM, M));
-		const FVector2D D = ToScreen(FVector2D(HalfExtentM, M));
-		DrawLine(C.X, C.Y, D.X, D.Y, GridColor, 1.f);
+		DrawTexture(Sat, Left, Top, Size, Size, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, BLEND_Opaque);
 	}
 
-	// Inshootlar (xarita ustida X va Y almashadi: kenglik = Y o'lchami, balandlik = X o'lchami).
+	// 10 m lik to'r.
+	const FLinearColor GridColor(0.045f, 0.055f, 0.06f, 1.f);   // Canvas chiziqlari shaffoflikni hisobga olmaydi
+	for (int32 Pass = 0; Pass < (Sat ? 0 : 1); ++Pass)
+	for (float M = FMath::GridSnap(CenterM.X - HalfExtentM, 10.f); M <= CenterM.X + HalfExtentM; M += 10.f)
+	{
+		const FVector2D A = ToScreen(FVector2D(M, CenterM.Y - HalfExtentM));
+		const FVector2D B = ToScreen(FVector2D(M, CenterM.Y + HalfExtentM));
+		if (A.Y > Top && A.Y < Top + Size) DrawLine(A.X, A.Y, B.X, B.Y, GridColor, 1.f);
+	}
+	if (!Sat)
+	for (float M = FMath::GridSnap(CenterM.Y - HalfExtentM, 10.f); M <= CenterM.Y + HalfExtentM; M += 10.f)
+	{
+		const FVector2D C = ToScreen(FVector2D(CenterM.X - HalfExtentM, M));
+		const FVector2D D = ToScreen(FVector2D(CenterM.X + HalfExtentM, M));
+		if (C.X > Left && C.X < Left + Size) DrawLine(C.X, C.Y, D.X, D.Y, GridColor, 1.f);
+	}
+
+	// Bino tomlari (to'ldirilgan) va chegara chizig'i.
+	for (const FFoot& F : Foots)
+	{
+		const FVector2D TL = ToScreen(FVector2D(F.MaxX, F.MinY));
+		const FVector2D BR = ToScreen(FVector2D(F.MinX, F.MaxY));
+		if (!Sat)
+		{
+			DrawRect(F.Fill, TL.X, TL.Y, BR.X - TL.X, BR.Y - TL.Y);
+		}
+		// Suratda bino chegarasi ingichka chiziq bilan ajratiladi (server xonasi qizil).
+		const FLinearColor Edge = F.Label ? FLinearColor(0.85f, 0.88f, 0.92f, 0.9f) : FLinearColor(0.9f, 0.25f, 0.2f, 1.f);
+		DrawLine(TL.X, TL.Y, BR.X, TL.Y, Edge, 1.5f);
+		DrawLine(BR.X, TL.Y, BR.X, BR.Y, Edge, 1.5f);
+		DrawLine(BR.X, BR.Y, TL.X, BR.Y, Edge, 1.5f);
+		DrawLine(TL.X, BR.Y, TL.X, TL.Y, Edge, 1.5f);
+	}
+
+	// Inshootlar (devorlar, panjara, yashiklar va h.k.; xaritada X va Y almashadi).
 	for (const FBurgutMapRect& Rect : Base->GetMapRects())
 	{
-		if (Rect.SizeM.IsNearlyZero())
+		if (Sat || Rect.SizeM.IsNearlyZero())   // suratda haqiqiy inshootlar ko'rinadi
 		{
 			continue;
 		}
 		const FVector2D TopLeft = ToScreen(FVector2D(Rect.CenterM.X + Rect.SizeM.X * 0.5f, Rect.CenterM.Y - Rect.SizeM.Y * 0.5f));
-		const float RectW = FMath::Max(Rect.SizeM.Y * PxPerM, 1.5f);
-		const float RectH = FMath::Max(Rect.SizeM.X * PxPerM, 1.5f);
+		const float RectW = FMath::Max(Rect.SizeM.Y * PxPerM, 2.f);
+		const float RectH = FMath::Max(Rect.SizeM.X * PxPerM, 2.f);
 		DrawRect(Rect.Color, TopLeft.X, TopLeft.Y, RectW, RectH);
 	}
 
-	// Yozuvlar.
+	// Yozuvlar bir-birining ustiga tushmasin: band joylar ro'yxati, kerak bo'lsa boshqa tomonga suriladi.
+	TArray<FBox2D> Used;
+	auto PlaceText = [&](const FString& Text, const FVector2D& Anchor, const FLinearColor& Color, float Scale, bool bCentered)
+	{
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Text, TW, TH, nullptr, Scale);
+		const FVector2D Offsets[] = {
+			bCentered ? FVector2D(-TW * 0.5f, -TH * 0.5f) : FVector2D(10.f, -TH - 4.f),
+			FVector2D(-TW * 0.5f, 8.f), FVector2D(-TW * 0.5f, -TH - 8.f),
+			FVector2D(10.f, 4.f), FVector2D(-TW - 10.f, -TH * 0.5f), FVector2D(10.f, -TH * 0.5f),
+			FVector2D(-TW * 0.5f, 22.f), FVector2D(-TW * 0.5f, -TH - 22.f) };
+		FVector2D Pos = Anchor + Offsets[0];
+		for (const FVector2D& Off : Offsets)
+		{
+			FVector2D P = Anchor + Off;
+			P.X = FMath::Clamp(P.X, Left + 4.f, Left + Size - TW - 4.f);
+			P.Y = FMath::Clamp(P.Y, Top + 4.f, Top + Size - TH - 4.f);
+			const FBox2D Box(P - FVector2D(2.f, 1.f), P + FVector2D(TW + 2.f, TH + 1.f));
+			bool bHit = false;
+			for (const FBox2D& U : Used)
+			{
+				if (U.Intersect(Box)) { bHit = true; break; }
+			}
+			Pos = P;
+			if (!bHit)
+			{
+				break;
+			}
+		}
+		Used.Add(FBox2D(Pos - FVector2D(2.f, 1.f), Pos + FVector2D(TW + 2.f, TH + 1.f)));
+		DrawText(Text, FLinearColor(0.f, 0.f, 0.f, 0.8f), Pos.X + 1.f, Pos.Y + 1.f, nullptr, Scale);   // soya
+		DrawText(Text, Color, Pos.X, Pos.Y, nullptr, Scale);
+	};
+
+	// Bino nomlari - tom o'rtasida.
+	for (const FFoot& F : Foots)
+	{
+		if (F.Label)
+		{
+			PlaceText(BT(F.Label), ToScreen(FVector2D(F.MaxX - 2.5f, (F.MinY + F.MaxY) * 0.5f)), FLinearColor(1.f, 1.f, 1.f, 0.95f), 1.0f, true);
+		}
+	}
+
+	// Maqsadlar (yozuvlari ustunlikka ega - birinchi joylashtiriladi).
+	const FLinearColor TargetColor(1.f, 0.85f, 0.2f);
+	const FLinearColor DoneColor(0.4f, 0.9f, 0.4f);
+	auto DrawGoal = [&](const FVector2D& GoalM, bool bDone, const FString& Name, bool bShowDistance)
+	{
+		bool bOut = false;
+		const FVector2D PM = ClampToMap(GoalM, bOut);
+		const FVector2D P = ToScreen(PM);
+		const FLinearColor C = bDone ? DoneColor : TargetColor;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), P.X - 7.f, P.Y - 7.f, 14.f, 14.f);
+		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);
+		FString Text = Name;
+		if (bOut)
+		{
+			// Xaritadan tashqarida: chetda, markazdan chiqqan o'q va masofa bilan.
+			const FVector2D Center = ToScreen(CenterM);
+			const FVector2D Dir = (P - Center).GetSafeNormal();
+			DrawLine(P.X - Dir.X * 28.f, P.Y - Dir.Y * 28.f, P.X - Dir.X * 9.f, P.Y - Dir.Y * 9.f, C, 2.f);
+			if (bShowDistance)
+			{
+				const float DistM = FVector2D::Distance(GoalM, FVector2D(Base->ToLocalMeters(Hero->GetActorLocation())));
+				Text += FString::Printf(TEXT(" (%d m)"), FMath::RoundToInt(DistM));
+			}
+		}
+		PlaceText(Text, P, C, 1.0f, false);
+	};
+	DrawGoal(FVector2D(3.3f, 46.f), !Base->AreCamerasActive(), !Base->AreCamerasActive() ? BT(TEXT("1. Kameralar (o'chirildi)")) : BT(TEXT("1. Kameralar")), false);
+	DrawGoal(ABurgutGreybox::GetTerminalPosM(), Base->HasCodes(), Base->HasCodes() ? BT(TEXT("2. Kodlar (olindi)")) : BT(TEXT("2. Kodlar")), false);
+	if (const ABurgutRadar* MapRadar = Base->GetRadar())
+	{
+		const FVector RL = Base->ToLocalMeters(MapRadar->GetActorLocation());
+		DrawGoal(FVector2D(RL.X, RL.Y), Base->IsRadarDisabled(), Base->IsRadarDisabled() ? BT(TEXT("3. Radar (o'chirildi)")) : BT(TEXT("3. Radar")), true);
+	}
+	DrawGoal(Base->GetEvacPosM(), Base->IsMissionComplete(), BT(TEXT("4. Evakuatsiya")), true);
+
+	// Boshqa yozuvlar (darvozalar, minoralar, teshik, quvur...). Bino nomlari yuqorida chizilgan - takrorlanmaydi.
 	for (const FBurgutMapRect& Rect : Base->GetMapRects())
 	{
 		if (Rect.Label.IsEmpty())
 		{
 			continue;
 		}
-		const FVector2D P = ToScreen(Rect.CenterM);
-		float TW = 0.f;
-		float TH = 0.f;
-		const FString LabelText = BT(*Rect.Label);
-		GetTextSize(LabelText, TW, TH, nullptr, 0.9f);
-		DrawText(LabelText, FLinearColor(1.f, 1.f, 1.f, 0.9f), P.X - TW * 0.5f, P.Y + 6.f, nullptr, 0.9f);
-	}
-
-	// Maqsadlar.
-	const FLinearColor TargetColor(1.f, 0.85f, 0.2f);
-	const FLinearColor DoneColor(0.4f, 0.9f, 0.4f);
-	// 1. Kuzatuv kameralari: generator o'chirilsa yoki kamera navbatchisi zararsizlantirilsa o'chadi.
-	{
-		const FVector2D P = ToScreen(FVector2D(3.3f, 46.f));   // kamera xonasi
-		const bool bOff = !Base->AreCamerasActive();
-		const FLinearColor C = bOff ? DoneColor : TargetColor;
-		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);
-		DrawText(bOff ? BT(TEXT("1. Kameralar (o'chirildi)")) : BT(TEXT("1. Kameralar")), C, P.X + 9.f, P.Y - 22.f, nullptr, 1.0f);
-	}
-	{
-		const FVector2D P = ToScreen(ABurgutGreybox::GetTerminalPosM());
-		const FLinearColor C = Base->HasCodes() ? DoneColor : TargetColor;
-		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);
-		DrawText(Base->HasCodes() ? BT(TEXT("2. Kodlar (olindi)")) : BT(TEXT("2. Kodlar")), C, P.X + 9.f, P.Y - 22.f, nullptr, 1.0f);
-	}
-	{
-		// Evakuatsiya nuqtasi xaritadan tashqarida bo'lsa - xarita chetida, yo'nalishi va masofasi bilan.
-		FVector2D EvM = Base->GetEvacPosM();
-		const float Lim = HalfExtentM - 6.f;
-		const float Far = FMath::Max(FMath::Abs(EvM.X), FMath::Abs(EvM.Y));
-		const bool bOut = Far > Lim;
-		if (bOut)
+		bool bDup = false;
+		for (const FFoot& F : Foots)
 		{
-			EvM *= Lim / Far;
+			if (F.Label && Rect.Label == F.Label) { bDup = true; break; }
 		}
-		const FVector2D P = ToScreen(EvM);
-		const FLinearColor C = Base->IsMissionComplete() ? DoneColor : TargetColor;
-		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);
-		if (bOut)
+		if (bDup || Rect.Label == TEXT("Yashiklar"))
 		{
-			const FVector2D Center = ToScreen(FVector2D::ZeroVector);
-			const FVector2D Dir = (P - Center).GetSafeNormal();
-			DrawLine(P.X - Dir.X * 26.f, P.Y - Dir.Y * 26.f, P.X - Dir.X * 8.f, P.Y - Dir.Y * 8.f, C, 2.f);
+			continue;
 		}
-		const FString EvText = bOut ? BTF(TEXT("4. Evakuatsiya (%d m)"), FMath::RoundToInt(Base->GetEvacDistanceM(Hero->GetActorLocation()))) : BT(TEXT("4. Evakuatsiya"));
-		float EW = 0.f;
-		float EH = 0.f;
-		GetTextSize(EvText, EW, EH, nullptr, 1.0f);
-		const float TX = P.X + 9.f + EW > Left + Size ? P.X - EW - 9.f : P.X + 9.f;
-		const float TY = P.Y - 22.f < Top ? P.Y + 8.f : P.Y - 22.f;
-		DrawText(EvText, C, TX, TY, nullptr, 1.0f);
-	}
-
-	// Radar posti.
-	if (const ABurgutRadar* MapRadar = Base->GetRadar())
-	{
-		const FVector RL = Base->ToLocalMeters(MapRadar->GetActorLocation());
-		FVector2D RM(RL.X, RL.Y);
-		const float RLim = HalfExtentM - 6.f;
-		const float RFar = FMath::Max(FMath::Abs(RM.X), FMath::Abs(RM.Y));
-		if (RFar > RLim)
-		{
-			RM *= RLim / RFar;
-		}
-		const FVector2D P = ToScreen(RM);
-		const FLinearColor C = Base->IsRadarDisabled() ? DoneColor : TargetColor;
-		DrawRect(C, P.X - 5.f, P.Y - 5.f, 10.f, 10.f);
-		DrawText(Base->IsRadarDisabled() ? BT(TEXT("3. Radar (o'chirildi)")) : BT(TEXT("3. Radar")), C, P.X + 9.f, P.Y - 22.f, nullptr, 1.0f);
+		PlaceText(BT(*Rect.Label), ToScreen(Rect.CenterM) + FVector2D(0.f, 12.f), FLinearColor(0.85f, 0.88f, 0.9f, 0.9f), 0.85f, true);   // belgining ostida
 	}
 
 	// Dron belgilagan soqchilar (faqat belgi amal qilayotganlar).
@@ -498,14 +658,15 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 
 	// O'yinchi: nuqta va qarash yo'nalishi.
 	const FVector LocalM = Base->ToLocalMeters(Hero->GetActorLocation());
-	const FVector2D PlayerPx = ToScreen(FVector2D(LocalM.X, LocalM.Y));
+	bool bHeroOut = false;
+	const FVector2D PlayerPx = ToScreen(ClampToMap(FVector2D(LocalM.X, LocalM.Y), bHeroOut));
 	const float YawRad = FMath::DegreesToRadians(Hero->GetActorRotation().Yaw - Base->GetActorRotation().Yaw);
 	const FVector2D Dir(FMath::Sin(YawRad), -FMath::Cos(YawRad));   // ekranda: o'ng = sharq, tepa = shimol
 	const FVector2D Tip = PlayerPx + Dir * 18.f;
 	const FLinearColor PlayerColor(0.3f, 0.8f, 1.f);
 	DrawLine(PlayerPx.X, PlayerPx.Y, Tip.X, Tip.Y, PlayerColor, 3.f);
 	DrawRect(PlayerColor, PlayerPx.X - 4.f, PlayerPx.Y - 4.f, 8.f, 8.f);
-	DrawText(BT(TEXT("Siz")), PlayerColor, PlayerPx.X + 8.f, PlayerPx.Y + 4.f, nullptr, 0.9f);
+	PlaceText(BT(TEXT("Siz")), PlayerPx, PlayerColor, 0.95f, false);
 
 	// Vazifalar ro'yxati (xaritaning o'ng tomonida).
 	{
@@ -523,9 +684,9 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 	// Sarlavha, shimol va masshtab.
 	DrawText(BT(TEXT("1-MISSIYA: NORVEGIYA RADAR BAZASI")), FLinearColor::White, Left, Top - 34.f, nullptr, 1.3f);
 	DrawText(BT(TEXT("N - Shimol")), FLinearColor(0.8f, 0.8f, 0.8f), Left + Size * 0.5f - 30.f, Top + 6.f, nullptr, 1.0f);
-	const float ScaleBar = 20.f * PxPerM;
+	const float ScaleBar = 10.f * PxPerM;
 	DrawLine(Left + 12.f, Top + Size - 14.f, Left + 12.f + ScaleBar, Top + Size - 14.f, FLinearColor::White, 2.f);
-	DrawText(TEXT("20 m"), FLinearColor::White, Left + 16.f + ScaleBar, Top + Size - 24.f, nullptr, 0.9f);
+	DrawText(TEXT("10 m"), FLinearColor::White, Left + 16.f + ScaleBar, Top + Size - 24.f, nullptr, 0.9f);
 	DrawText(BT(TEXT("Dushmanlar xaritada ko'rinmaydi - ularni o'zingiz kuzating.  Yopish: M")), FLinearColor(0.7f, 0.7f, 0.7f), Left, Top + Size + 10.f, nullptr, 0.9f);
 }
 

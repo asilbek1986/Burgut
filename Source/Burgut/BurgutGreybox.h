@@ -57,6 +57,8 @@ public:
 
 	/** Xarita uchun bazadagi barcha inshootlar. */
 	const TArray<FBurgutMapRect>& GetMapRects() const { return MapRects; }
+	/** Mahalliy metr -> dunyo koordinatasi (xarita va sun'iy yo'ldosh surati uchun). */
+	FVector MapToWorld(const FVector& PosM) const { return ToWorld(PosM); }
 
 	/** Dunyo nuqtasini bazaning mahalliy metr koordinatasiga aylantiradi. */
 	FVector ToLocalMeters(const FVector& WorldPos) const;

@@ -28,6 +28,15 @@ private:
 	/** Dron kamerasi interfeysi: batareya, signal, balandlik. */
 	void DrawDroneOverlay(class ABurgutCharacter* Hero);
 
+	/** Sun'iy yo'ldosh surati: bazani tepadan ortografik kamera bilan bir marta suratga oladi (joy/masshtab o'zgarsa qayta). */
+	class UTexture* GetSatelliteImage(const class ABurgutGreybox* Base, const FVector2D& CenterM, float HalfExtentM);
+
+	UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> SatCapture;
+	UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> SatTarget;
+	FVector2D SatCenterM = FVector2D::ZeroVector;
+	float SatHalfM = -1.f;
+	double SatTime = -100.0;
+
 	/** Ekran o'rtasida qatorlar (sarlavha katta). */
 	void DrawCenteredLines(const TArray<FString>& Lines, float StartY, float Scale, const FLinearColor& Color);
 };

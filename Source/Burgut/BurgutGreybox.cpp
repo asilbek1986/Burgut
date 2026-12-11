@@ -1146,6 +1146,31 @@ void ABurgutGreybox::StartSelfShots()
 	}
 
 	// -BurgutWallTest: qahramon har bir bino eshigi va devoriga yurgiziladi (natija: WALL_TEST).
+	// -BurgutMapShot: xaritani ochib, skrinshot olish (Saved/MapShot.png).
+	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutMapShot")))
+	{
+		FTimerHandle H1, H2, H3;
+		GetWorldTimerManager().SetTimer(H1, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { Hero->TestToggleMap(); UE_LOG(LogTemp, Display, TEXT("MAP_SHOT xarita ochiq=%d"), Hero->IsMapOpen() ? 1 : 0); }
+		}), 17.f, false);
+		// Bir necha marta: xarita ochiq bo'lgan kadrni olish uchun (har biri - ochiq/yopiqligi bilan).
+		for (int32 i = 0; i < 3; ++i)
+		{
+			FTimerHandle HS;
+			GetWorldTimerManager().SetTimer(HS, FTimerDelegate::CreateWeakLambda(this, [this, i]()
+			{
+				const ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+				if (Hero && !Hero->IsMapOpen())
+				{
+					const_cast<ABurgutCharacter*>(Hero)->TestToggleMap();
+				}
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("MapShot_%d.png"), i + 1), false, false);
+			}), 19.f + i * 1.5f, false);
+		}
+		GetWorldTimerManager().SetTimer(H3, FTimerDelegate::CreateWeakLambda(this, []() { FGenericPlatformMisc::RequestExit(false); }), 25.f, false);
+		return;
+	}
 	int32 KnifeMode = 0;
 	if (FParse::Value(FCommandLine::Get(), TEXT("BurgutKnifeTest="), KnifeMode))
 	{

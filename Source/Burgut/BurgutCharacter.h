@@ -85,6 +85,7 @@ public:
 	/** Faqat avtomatik sinovlar uchun: pichoqni olib, zarba berish. */
 	void TestKnifeAttack() { SelectKnife(); KnifeAttack(); }
 	void TestSelectKnife() { SelectKnife(); }
+	void TestToggleMap() { ToggleMap(); }
 
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void Tick(float DeltaSeconds) override;
