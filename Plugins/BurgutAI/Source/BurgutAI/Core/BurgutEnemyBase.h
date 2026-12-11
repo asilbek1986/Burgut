@@ -144,6 +144,8 @@ protected:
 
 	EBurgutAwareness Awareness = EBurgutAwareness::Calm;
 	FVector LastKnownLocation = FVector::ZeroVector;
+	/** LastKnownLocation haqiqiy qiymatmi (dunyo markazi (0,0,0) ham haqiqiy joy bo'lishi mumkin). */
+	bool bHasLastKnownLocation = false;
 	float SearchTimeLeft = 0.f;
 	double LastVoiceTime = -1000.0;
 };

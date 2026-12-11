@@ -78,7 +78,7 @@ const UBurgutEnemyProfile* ABurgutEnemyBase::GetProfileOrDefault() const
 bool ABurgutEnemyBase::GetLastThreatLocation(FVector& OutLocation) const
 {
 	OutLocation = LastKnownLocation;
-	return !LastKnownLocation.IsZero();
+	return bHasLastKnownLocation;
 }
 
 bool ABurgutEnemyBase::HasRadio() const
@@ -172,6 +172,7 @@ void ABurgutEnemyBase::UpdateAwareness(float DeltaSeconds)
 	if (bSees)
 	{
 		LastKnownLocation = PerceptionComponent->GetLastSeenLocation();
+		bHasLastKnownLocation = true;
 	}
 
 	switch (Awareness)
@@ -336,6 +337,7 @@ void ABurgutEnemyBase::AlertTo(FVector Location)
 		return;
 	}
 	LastKnownLocation = Location;
+	bHasLastKnownLocation = true;
 	SetAwareness(EBurgutAwareness::Alert);
 }
 
@@ -346,6 +348,7 @@ void ABurgutEnemyBase::Investigate(FVector Location)
 		return;
 	}
 	LastKnownLocation = Location;
+	bHasLastKnownLocation = true;
 	if (Awareness == EBurgutAwareness::Calm)
 	{
 		PerceptionComponent->AddSuspicion(0.3f);

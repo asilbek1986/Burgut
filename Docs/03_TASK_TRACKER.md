@@ -1,5 +1,5 @@
-﻿# TASK TRACKER v1.1
-B-001 PARTIAL: inventory and selected implementation review complete; remaining full review pending.
+# TASK TRACKER v1.1
+B-001 DONE 2026-12-11 (Claude): audit yakunlandi, Docs/B-001_CPP_AUDIT.md.
 B-002 Blueprint/plugins audit pending.
 B-003 file inventory pending.
 B-004 backup pending.
@@ -10,7 +10,7 @@ B-008 through B-090 pending; individual registry not yet written.
 B-091 safe cleanup pending after backup. No deletion.
 
 # Full task registry v1.1
-- B-001 | C++ audit | PARTIAL | ChatGPT | Evidence and acceptance test required
+- B-001 | C++ audit | DONE 2026-12-11 | ChatGPT + Claude | Docs/B-001_CPP_AUDIT.md, regressiya testlari
 - B-002 | Blueprint va plagin | PENDING | ChatGPT | Evidence and acceptance test required
 - B-003 | Fayl inventari | PENDING | ChatGPT | Evidence and acceptance test required
 - B-004 | Git backup | PENDING | ChatGPT | Evidence and acceptance test required

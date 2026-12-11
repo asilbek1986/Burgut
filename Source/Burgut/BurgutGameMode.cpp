@@ -27,9 +27,18 @@ AActor* ABurgutGameMode::ChoosePlayerStart_Implementation(AController* Player)
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		FTransform SpawnTransform = Mission->Checkpoint.PlayerTransform;
 		SpawnTransform.SetScale3D(FVector::OneVector);
-		if (AActor* Spot = GetWorld()->SpawnActor<ATargetPoint>(ATargetPoint::StaticClass(), SpawnTransform, Params))
+		// Bitta nuqta yetadi: har chaqiruvda yangi TargetPoint yaratilmasin, faqat joyi yangilanadi.
+		if (!RestoreStart)
 		{
-			return Spot;
+			RestoreStart = GetWorld()->SpawnActor<ATargetPoint>(ATargetPoint::StaticClass(), SpawnTransform, Params);
+		}
+		else
+		{
+			RestoreStart->SetActorTransform(SpawnTransform);
+		}
+		if (RestoreStart)
+		{
+			return RestoreStart;
 		}
 	}
 

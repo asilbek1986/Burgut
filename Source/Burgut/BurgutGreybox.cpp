@@ -732,7 +732,8 @@ void ABurgutGreybox::BeginPlay()
 
 		// BurgutAI sinovi: umumiy AI'dan meros olgan yangi dushman hovlida 5-soqchi yo'lagida, teskari tomondan patrul qiladi.
 		// (SpawnedGuards ga qo'shilmaydi: saqlash tizimi faqat eski soqchilarni sanaydi.)
-		if (bSpawnBurgutAITest)
+		// Faqat -BurgutAITest bilan: aks holda bu sinov dushmani (Swat kiyimisiz oq Manny) missiyada ko'rinib qoladi.
+		if (bSpawnBurgutAITest && FParse::Param(FCommandLine::Get(), TEXT("BurgutAITest")))
 		{
 			if (UClass* EnemyClass = LoadClass<ABurgutEnemyBase>(nullptr, TEXT("/BurgutAI/Agents/Dushmanlar/BP_Dushman_Soqchi.BP_Dushman_Soqchi_C")))
 			{
@@ -1271,7 +1272,7 @@ void ABurgutGreybox::StartSelfShots()
 		for (int32 i = 0; i < NumViews; ++i)
 		{
 			FTimerHandle ViewHandle;
-			GetWorldTimerManager().SetTimer(ViewHandle, [this, i]()
+			GetWorldTimerManager().SetTimer(ViewHandle, FTimerDelegate::CreateWeakLambda(this, [this, i]()
 			{
 				APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 				if (!PC)
@@ -1290,7 +1291,7 @@ void ABurgutGreybox::StartSelfShots()
 				{
 					HUD->bShowHUD = false;
 				}
-			}, 20.f + i * 8.f, false);
+			}), 20.f + i * 8.f, false);
 			FTimerHandle ShotHandle;
 			GetWorldTimerManager().SetTimer(ShotHandle, [i]()
 			{
@@ -1310,10 +1311,10 @@ void ABurgutGreybox::StartSelfShots()
 	}
 
 	FTimerHandle Handle;
-	GetWorldTimerManager().SetTimer(Handle, [this]()
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("BurgutShot_1_Tepalik.png"), false, false);
-	}, 25.f, false);
+	}), 25.f, false);
 
 	// Kadr tezligi (FPS) jurnalga: daraxtlar videokartani qanchalik yuklayotganini ko'rish uchun.
 	FTimerHandle FpsHandle;
@@ -1324,7 +1325,7 @@ void ABurgutGreybox::StartSelfShots()
 	}, 1.f, true, 15.f);
 
 	FTimerHandle MoveHandle;
-	GetWorldTimerManager().SetTimer(MoveHandle, [this]()
+	GetWorldTimerManager().SetTimer(MoveHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
 		if (APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0))
 		{
@@ -1360,13 +1361,13 @@ void ABurgutGreybox::StartSelfShots()
 				Controller->SetControlRotation(FRotator(2.f, GetActorRotation().Yaw + ShotYaw, 0.f));
 			}
 		}
-	}, 28.f, false);
+	}), 28.f, false);
 
 	FTimerHandle Shot2;
-	GetWorldTimerManager().SetTimer(Shot2, [this]()
+	GetWorldTimerManager().SetTimer(Shot2, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("BurgutShot_2_Hovli.png"), false, false);
-	}, 36.f, false);
+	}), 36.f, false);
 
 	FTimerHandle Quit;
 	GetWorldTimerManager().SetTimer(Quit, []()

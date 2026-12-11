@@ -1,14 +1,14 @@
 # BUG TRACKER
 BUG-001 HIGH [FIXED 2026-12-11, Claude]: AgentMind endi har qanday dushman pawnni ko'radi (IBurgutTeamMember + o'yinchi qahramoni = Heroes). Sinov: -BurgutShot -BurgutAgentTest.
-BUG-002 MEDIUM: autonomy default false; verify role configuration.
+BUG-002 MEDIUM [YOPILDI 2026-12-11, Claude - xato emas]: AgentMind.bAutonomyEnabled=false va Policy=Manual ataylab: 1-missiyada yakka agent (o'yinchi), sheriklar yo'q. Sheriklar qo'shilganda rol bo'yicha yoqiladi (UPROPERTY, BP'da).
 BUG-003 HIGH [FIXED 2026-12-11, Claude]: BurgutAI.Build.cs ga ModuleDirectory/Agent qo'shildi; o'yin moduli BurgutAgentRoles.h ni ulaydi va yig'iladi.
-BUG-004 MEDIUM: repeated actor scans in Guard/Greybox; profile B-070.
-BUG-005 MEDIUM: Greybox timer lambdas capture this; lifetime test.
-RISK-001 HIGH: dirty Git and untracked Plugins; backup B-004. All open, runtime unverified.
-BUG-007 MEDIUM: HealthComponent finite inputs and delegate reentrancy; test.
-BUG-008 MEDIUM: Perception profile and delta validation; test.
+BUG-004 MEDIUM [YOPILDI 2026-12-11, Claude - o'lchandi]: soqchi Tick'idagi TActorIterator (jasad/ratsiya) 16 soqchida ~256 tekshiruv/kadr; FPS sinovi soqchilar bilan 61,8 (11-dek) - sezilarli emas. Soqchilar 40+ bo'lsa TeamSubsystem ro'yxatiga o'tkazish.
+BUG-005 MEDIUM [FIXED 2026-12-11, Claude]: Greybox'dagi oxirgi 4 ta xom [this] taymer lambdasi CreateWeakLambda ga o'tkazildi (sahna qayta yuklanganda qulash bo'lmasin; 10-dek TestLog qulashi shu turdagi xato edi).
+RISK-001 HIGH [YOPILDI 2026-12-09, Claude]: hamma kod va BurgutAI plagini GitHub'da (main); Fab/Mixamo paketlari litsenziya sababli .gitignore'da.
+BUG-007 MEDIUM [FIXED 2026-12-11, Claude]: HealthComponent: NaN/cheksiz zarar va MaxHealth rad etiladi; OnDied faqat bir marta (OnDamaged ichidan qayta chaqirilsa ham).
+BUG-008 MEDIUM [FIXED 2026-12-11, Claude]: PerceptionComponent.ApplyProfile qiymatlarni chegaralaydi (masofa >= 0, qorong'i <= kunduzgi, burchak 1..180, NaN -> standart); UpdatePerception manfiy/NaN delta'ni o'tkazib yuboradi.
 BUG-009 HIGH [FIXED 2026-12-11, Claude]: TeamSubsystem endi IBurgutTeamMember a'zolarini saqlaydi: ABurgutEnemyBase, ABurgutAgent va ABurgutGuard; ratsiya faqat o'z jamoasiga.
-BUG-010 LOW: zero-vector location sentinel and negative alert radius; boundary tests.
+BUG-010 LOW [FIXED 2026-12-11, Claude]: EnemyBase'da bHasLastKnownLocation bayrog'i (0,0,0 endi "noma'lum" degani emas); BroadcastAlert manfiy radiusni allaqachon rad etadi.
 BUG-011 HIGH [FIXED 2026-12-11, Claude]: Soqchi 2 m ichida agentni orqasida ham "ko'rardi" va 0,1 s da trevoga ko'tarardi - orqadan pichoq bilan sezdirmay zararsizlantirish imkonsiz edi (kamera xonasi o'yinchi sinovi). Endi ko'rish faqat oldinga; orqada 1,3 m ichida tik turgan agentni ~1 s da sezib o'giriladi, cho'kkanini sezmaydi. Sinov: -BurgutShot -BurgutKnifeTest=1 OK.
 BUG-012 HIGH [FIXED 2026-12-11, Claude]: Kodlar har qanday trevogada (shovqin, jasad, yarador) o'chirila boshlardi. Endi faqat agent ko'rilib, soqchi 10 s tirik qolib ratsiyada xabar bersa yoki kamera qayd etsa. Sinov: -BurgutKnifeTest=2 (ko'rdi, 10 s ichida o'ldirildi -> kodlar joyida) OK.
 BUG-013 MEDIUM [FIXED 2026-12-11, Claude]: Pichoq zarbasida qo'ldagi pichoq qimirlamasdi. Endi silash (0,45 s) va orqadan sanchish (0,65 s) harakati; zarar tig' yetganda beriladi.
@@ -21,4 +21,6 @@ FEATURE 2026-12-11 [Claude]: Sun'iy yo'ldosh o'tishi: 35 s baza ustida (barcha t
 FEATURE 2026-12-11 [Claude]: C yo'l - drenaj tunneli: tashqi og'iz panjaradan 20 m narida (qor jarligi, 2,4 m uyumlar), zanglagan panjara E bosib turib 5 s da kesiladi (checkpoint'ga saqlanadi), 23 m beton quvur (ichi 1,2 m - faqat cho'kib), ichkarida ombor sharqida chiqadi. Yer sathiga qarab BeginPlay'da quriladi. Sinov: -BurgutShot -BurgutDrainTest -BurgutNoGuards OK (to'sdi, kesildi, ichkariga o'tdi).
 BUG-018 HIGH [FIXED 2026-12-11, Claude]: Bino ichida o'ldirilgan soqchining jasadi poldan o'tib ketardi (Norvegiya pollari murakkab to'qnashuvli - fizika tanalarini ushlamaydi), faqat qo'lqop/miltiq qolardi. Endi ragdoll ostiga ko'rinmas oddiy pol qo'yiladi. Sinov: -BurgutKnifeTest=2 -> jasad polda.
 BUG-019 MEDIUM [FIXED 2026-12-11, Claude]: Tunnel ko'rinishi (o'yinchi skrinshotlari): kulrang katta bloklar o'rniga quvur ustida qiya qor uyumi, jarlik uyumlari qiya, qor va beton materiallari; etaklari yerga botadi.
-BUG-020 LOW [OPEN]: Hovlida oq "manekin" ko'rinishidagi odam (o'yinchi skrinshoti) - qaysi aktyorligi aniqlanmoqda.
+BUG-020 LOW [FIXED 2026-12-11, Claude]: Hovlidagi oq "manekin" - BurgutAI sinov dushmani BP_Dushman_Soqchi (Swat kiyimisiz). Endi faqat -BurgutAITest bilan chiqadi.
+BUG-021 LOW [FIXED 2026-12-11, Claude]: GameMode saqlangan joydan davom etganda har safar yangi TargetPoint yaratardi - endi bitta qayta ishlatiladi.
+BUG-022 LOW [FIXED 2026-12-11, Claude]: AmmoComponent.SetState zaxira magazinlarni tekshirmasdi - endi har biri 0..MagazineSize oralig'ida.

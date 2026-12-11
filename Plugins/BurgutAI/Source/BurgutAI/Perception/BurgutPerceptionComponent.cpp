@@ -14,11 +14,13 @@ void UBurgutPerceptionComponent::ApplyProfile(const UBurgutEnemyProfile* Profile
 	{
 		return;
 	}
-	SightRange = Profile->SightRange;
-	DarkSightRange = Profile->DarkSightRange;
-	SightHalfAngle = Profile->SightHalfAngle;
-	TimeToNotice = FMath::Max(0.05f, Profile->TimeToNotice);
-	SuspicionDecay = Profile->SuspicionDecay;
+	// Profil qiymatlari tekshiriladi: manfiy masofa yoki noto'g'ri burchak sezgini butunlay buzadi.
+	auto Finite = [](float V, float Fallback) { return FMath::IsFinite(V) ? V : Fallback; };
+	SightRange = FMath::Max(0.f, Finite(Profile->SightRange, 2500.f));
+	DarkSightRange = FMath::Clamp(Finite(Profile->DarkSightRange, 900.f), 0.f, SightRange);
+	SightHalfAngle = FMath::Clamp(Finite(Profile->SightHalfAngle, 55.f), 1.f, 180.f);
+	TimeToNotice = FMath::Max(0.05f, Finite(Profile->TimeToNotice, 1.f));
+	SuspicionDecay = FMath::Max(0.f, Finite(Profile->SuspicionDecay, 0.25f));
 }
 
 bool UBurgutPerceptionComponent::CanSee(const AActor* Other, float& OutDistance) const
@@ -70,6 +72,10 @@ void UBurgutPerceptionComponent::AddSuspicion(float Amount)
 
 void UBurgutPerceptionComponent::UpdatePerception(float DeltaSeconds)
 {
+	if (!FMath::IsFinite(DeltaSeconds) || DeltaSeconds <= 0.f)
+	{
+		return;
+	}
 	AActor* Current = Target.Get();
 	float Distance = 0.f;
 	bSeesTarget = Current && CanSee(Current, Distance);

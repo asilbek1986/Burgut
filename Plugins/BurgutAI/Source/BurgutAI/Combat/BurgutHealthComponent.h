@@ -50,4 +50,7 @@ private:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Burgut|Sog'liq")
 	float Health = 100.f;
+
+	/** OnDied allaqachon e'lon qilinganmi (qayta kirishda ikki marta ketmasin). */
+	bool bDeathBroadcast = false;
 };

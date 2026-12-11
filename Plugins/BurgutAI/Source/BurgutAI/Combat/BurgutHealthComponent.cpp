@@ -7,22 +7,29 @@ UBurgutHealthComponent::UBurgutHealthComponent()
 
 void UBurgutHealthComponent::InitHealth(float InMaxHealth)
 {
-	MaxHealth = FMath::Max(1.f, InMaxHealth);
+	MaxHealth = FMath::IsFinite(InMaxHealth) ? FMath::Max(1.f, InMaxHealth) : 100.f;
 	Health = MaxHealth;
+	bDeathBroadcast = false;
 }
 
 float UBurgutHealthComponent::ApplyDamage(float Amount, AActor* Causer)
 {
-	if (IsDead() || Amount <= 0.f)
+	// NaN/cheksiz yoki manfiy zarar - e'tiborsiz (aks holda Health NaN bo'lib, IsDead() hech qachon true bo'lmaydi).
+	if (IsDead() || !FMath::IsFinite(Amount) || Amount <= 0.f)
 	{
 		return 0.f;
 	}
 
 	const float Applied = FMath::Min(Amount, Health);
 	Health -= Applied;
+	// O'lim shu chaqiruvda bir marta e'lon qilinadi: OnDamaged ichida yana ApplyDamage chaqirilsa ham OnDied ikki marta ketmaydi.
+	const bool bDiedNow = IsDead() && !bDeathBroadcast;
+	if (bDiedNow)
+	{
+		bDeathBroadcast = true;
+	}
 	OnDamaged.Broadcast(Applied, Causer);
-
-	if (IsDead())
+	if (bDiedNow)
 	{
 		OnDied.Broadcast(Causer);
 	}

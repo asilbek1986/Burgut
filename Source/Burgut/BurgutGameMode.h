@@ -32,4 +32,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<AActor> GreyboxStart;
+
+	/** Saqlangan joydan davom etishdagi boshlang'ich nuqta (qayta ishlatiladi). */
+	UPROPERTY()
+	TObjectPtr<AActor> RestoreStart;
 };

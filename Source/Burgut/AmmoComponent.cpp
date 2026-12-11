@@ -146,6 +146,11 @@ void UAmmoComponent::SetState(int32 InAmmoInMagazine, const TArray<int32>& InSpa
 {
 	CancelReload();
 	AmmoInMagazine = FMath::Clamp(InAmmoInMagazine, 0, MagazineSize);
-	SpareMagazines = InSpareMagazines;
+	// Saqlangan zaxira magazinlar ham tekshiriladi: manfiy yoki magazindan ko'p o'q bo'lmasin.
+	SpareMagazines.Reset(InSpareMagazines.Num());
+	for (const int32 Rounds : InSpareMagazines)
+	{
+		SpareMagazines.Add(FMath::Clamp(Rounds, 0, MagazineSize));
+	}
 	BroadcastAmmo();
 }

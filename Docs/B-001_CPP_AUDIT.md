@@ -1,5 +1,30 @@
-﻿# B-001 C++ audit
-Status: PARTIAL. 60 source/build files inventoried. See B-001_CPP_AUDIT_2026-12-09.md for detailed evidence. Agent, AgentMind, Roles and build rules reviewed; remaining full function-body review pending. AgentMind only detects ABurgutAgent; legacy classes separate. Autonomy defaults false. Memory transient; learning is heuristic. Agent include path absent from explicit build paths; verify B-005. Repeated actor scans and timer lifetime require tests. No source changes, compile or deletion.
+# B-001 C++ audit
+Status: DONE (2026-12-11, Claude). ChatGPT 9-dekabrda boshlagan (inventar + qisman ko'rib chiqish), Claude yakunladi.
+
+## Yakuniy natija (2026-12-11)
+Ko'rib chiqildi: Source/Burgut (25 fayl, ~11 600 qator) va Plugins/BurgutAI (~3 200 qator); ChatGPT ro'yxatidagi har bir band kodda tekshirildi, xavfli naqshlar skan qilindi (xom [this] taymer lambdalari, Cast natijasini tekshirmasdan ishlatish, nolga bo'lish, bo'sh massiv indeksi).
+
+| Band | Natija | Qanday |
+|---|---|---|
+| BUG-001, 003, 009 (agentlar jamoaga ulanmagan) | Tuzatildi 11-dek | IBurgutTeamMember, TeamSubsystem; -BurgutAgentTest 6/6 |
+| BUG-002 (avtonomiya o'chiq) | Xato emas | 1-missiyada sheriklar yo'q; rol bo'yicha yoqiladi |
+| BUG-004 (takroriy aktyor skani) | O'lchandi, muammo emas | 16 soqchi, FPS 61,8 |
+| BUG-005 (taymer lambdalari) | Tuzatildi | oxirgi 4 ta xom lambda -> CreateWeakLambda |
+| BUG-007 (Health) | Tuzatildi | NaN rad etiladi, OnDied bir marta |
+| BUG-008 (Perception) | Tuzatildi | profil qiymatlari chegaralanadi, delta tekshiriladi |
+| BUG-010 (0-vektor belgisi) | Tuzatildi | bHasLastKnownLocation |
+| GameMode TargetPoint | Tuzatildi (BUG-021) | bitta nuqta qayta ishlatiladi |
+| MissionState saqlash | Ataylab | checkpoint GameInstance'da (o'yin yopilsa yo'qoladi) - diskka saqlash keyingi bosqich (SaveGame) |
+| AmmoSubsystem kiritish | Tegishli emas | faqat eski shablon qahramoni uchun; ABurgutCharacter'da ishlamaydi |
+| AmmoComponent SetState | Tuzatildi (BUG-022) | zaxira magazinlar 0..MagazineSize |
+| RISK-001 (Git) | Yopildi 9-dek | hammasi GitHub main'da |
+| Hovlidagi oq manekin | Tuzatildi (BUG-020) | sinov dushmani faqat -BurgutAITest bilan |
+
+Skan natijasi: Cast(...)-> zanjiri topilmadi; bo'lishlar (HealDuration, SprintSpeed, WalkSpeed, MaxSpeed, SightRange) konstruktor qiymatlari > 0; [0] indekslar oldidan Num() tekshiruvi bor.
+Ochiq (audit doirasidan tashqari): BUG-014 (operator pozasi yaqindan), checkpointni diskka saqlash.
+Regressiya: -BurgutRadarTest, -BurgutAgentTest, -BurgutWallTest, -BurgutKnifeTest=1/2, -BurgutDrainTest, -BurgutShot (natijalar 07_BUG_TRACKER.md va kommit tavsifida).
+
+## Avvalgi qism (ChatGPT, 2026-12-09)
 
 ## Additional reviewed implementations
 GameMode: restore path spawns TargetPoint each invocation; test repeated restart. MissionState: checkpoint stored in game instance; persistence across process restart not established. AmmoSubsystem: old input binding and delegates may remain on pawn/controller change; test lifecycle. AmmoComponent SetState clamps current count but copies spare array without per-entry validation.

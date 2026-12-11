@@ -14,7 +14,7 @@ Navbatdagi vazifalar:
 5. [x] B-047 Maketni Norvegiya binolariga moslash (a818003, o'ynab tekshirish kerak)
 6. [x] B-048/B-079 Interyer collision (11-dek, -BurgutWallTest: 8/10, garaj va omborda eshik yo'q)
 7. [x] B-018 Yangi agentlarni TeamSubsystem va AgentMind'ga ulash (BUG-001, 003, 009) - 11-dek, -BurgutAgentTest
-8. [ ] B-001 C++ auditini yakunlash
+8. [x] B-001 C++ auditini yakunlash (11-dek)
 9. [x] B-071 O'rmonda 60 FPS (11-dek: 45 -> 62, soqchilar bilan)
 10. [ ] B-061 Missiyani boshidan oxirigacha sinash
 11. [ ] B-017 Birinchi 3D model: generator
