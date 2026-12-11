@@ -82,6 +82,10 @@ class BURGUT_API ABurgutCharacter : public ACharacter
 public:
 	ABurgutCharacter();
 
+	/** Faqat avtomatik sinovlar uchun: pichoqni olib, zarba berish. */
+	void TestKnifeAttack() { SelectKnife(); KnifeAttack(); }
+	void TestSelectKnife() { SelectKnife(); }
+
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
@@ -258,6 +262,10 @@ private:
 	void StopFire();
 	void FireShot();
 	void KnifeAttack();
+	/** Pichoq tig'i nishonga yetgan payt: zarba yoki ovozsiz zararsizlantirish. */
+	void KnifeStrike();
+	/** Ko'rinishdagi pichoq harakati (silash / sanchish). */
+	void UpdateKnifeSwing(float DeltaSeconds);
 	void ThrowGrenade();
 	void Reload();
 	const FBurgutGunStats* GetCurrentGunStats() const;
@@ -337,6 +345,14 @@ private:
 	float CameraDetect = 0.f;
 	double LastShotTime = -100.0;
 	double LastMeleeTime = -100.0;
+	/** Pichoq harakati: -1 = yo'q, aks holda o'tgan vaqt. */
+	float KnifeSwingTime = -1.f;
+	/** true - orqadan sanchish (zararsizlantirish), false - yon tomonga silash. */
+	bool bKnifeStab = false;
+	bool bKnifeBaseSet = false;
+	FVector KnifeBasePos = FVector::ZeroVector;
+	FRotator KnifeBaseRot = FRotator::ZeroRotator;
+	FTimerHandle KnifeStrikeTimer;
 
 	EBurgutWeapon CurrentWeapon = EBurgutWeapon::Rifle;
 	EBurgutWeapon PendingWeapon = EBurgutWeapon::Rifle;

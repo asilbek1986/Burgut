@@ -1018,7 +1018,40 @@ void ABurgutCharacter::KnifeAttack()
 		return;
 	}
 	LastMeleeTime = Now;
+
+	// Oldindan qaraymiz: oldimizda bizni sezmagan soqchi orqasi bilan turibdimi - sanchish, aks holda silash.
+	bKnifeStab = false;
+	FVector ViewLoc;
+	FRotator ViewRot;
+	Controller->GetPlayerViewPoint(ViewLoc, ViewRot);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BurgutKnifePre), false, this);
+	FHitResult Hit;
+	if (World->SweepSingleByChannel(Hit, ViewLoc, ViewLoc + ViewRot.Vector() * KnifeRange, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(15.f), Params))
+	{
+		if (const ABurgutGuard* Guard = Cast<ABurgutGuard>(Hit.GetActor()))
+		{
+			FVector ToGuard = Guard->GetActorLocation() - GetActorLocation();
+			ToGuard.Z = 0.f;
+			bKnifeStab = Guard->GetGuardState() != EBurgutGuardState::Dead && Guard->GetGuardState() != EBurgutGuardState::Alert
+				&& FVector::DotProduct(Guard->GetActorForwardVector(), ToGuard.GetSafeNormal()) > 0.4f;
+		}
+	}
+
+	// Qo'l harakati boshlanadi; tig' nishonga harakat o'rtasida yetadi.
+	KnifeSwingTime = 0.f;
+	const float StrikeDelay = bKnifeStab ? 0.22f : 0.14f;
+	World->GetTimerManager().SetTimer(KnifeStrikeTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { KnifeStrike(); }), StrikeDelay, false);
+}
+
+void ABurgutCharacter::KnifeStrike()
+{
+	UWorld* World = GetWorld();
+	if (!World || !Controller || bDead)
+	{
+		return;
+	}
 	FBurgutSound::Play(this, EBurgutSfx::Knife, GetActorLocation(), 0.6f, true);
+	RecoilKick = -1.2f;   // butun qo'l oldinga intiladi
 
 	FVector ViewLoc;
 	FRotator ViewRot;
@@ -1050,6 +1083,67 @@ void ABurgutCharacter::KnifeAttack()
 	else
 	{
 		UGameplayStatics::ApplyPointDamage(Guard, KnifeDamage, ViewRot.Vector(), Hit, Controller, this, UDamageType::StaticClass());
+	}
+}
+
+void ABurgutCharacter::UpdateKnifeSwing(float DeltaSeconds)
+{
+	if (!ViewKnife)
+	{
+		return;
+	}
+	if (!bKnifeBaseSet)
+	{
+		KnifeBasePos = ViewKnife->GetRelativeLocation();
+		KnifeBaseRot = ViewKnife->GetRelativeRotation();
+		bKnifeBaseSet = true;
+	}
+	if (KnifeSwingTime < 0.f)
+	{
+		return;
+	}
+
+	KnifeSwingTime += DeltaSeconds;
+	const float Duration = bKnifeStab ? 0.65f : 0.45f;
+	const float T = FMath::Clamp(KnifeSwingTime / Duration, 0.f, 1.f);
+
+	// Kalit holatlar: tayyor -> orqaga tortish -> zarba -> qaytish (siljish sm, burilish gradus).
+	// Silash: o'ngdan-yuqoridan chapga-pastga kesib o'tadi. Sanchish: orqaga tortib, to'g'ri oldinga suqadi va bir zum ushlab turadi.
+	struct FKey { float T; FVector Pos; FRotator Rot; };
+	static const FKey Slash[] = {
+		{ 0.00f, FVector(0.f, 0.f, 0.f),      FRotator(0.f, 0.f, 0.f) },
+		{ 0.25f, FVector(-6.f, 9.f, 7.f),     FRotator(15.f, 30.f, 20.f) },
+		{ 0.50f, FVector(24.f, -18.f, -6.f),  FRotator(-10.f, -45.f, -35.f) },
+		{ 0.65f, FVector(18.f, -20.f, -9.f),  FRotator(-12.f, -50.f, -40.f) },
+		{ 1.00f, FVector(0.f, 0.f, 0.f),      FRotator(0.f, 0.f, 0.f) } };
+	static const FKey Stab[] = {
+		{ 0.00f, FVector(0.f, 0.f, 0.f),      FRotator(0.f, 0.f, 0.f) },
+		{ 0.30f, FVector(-9.f, -2.f, 5.f),    FRotator(-25.f, 5.f, 0.f) },
+		{ 0.42f, FVector(30.f, -7.f, -3.f),   FRotator(-40.f, -8.f, 0.f) },
+		{ 0.70f, FVector(28.f, -7.f, -6.f),   FRotator(-42.f, -8.f, 10.f) },
+		{ 1.00f, FVector(0.f, 0.f, 0.f),      FRotator(0.f, 0.f, 0.f) } };
+	const FKey* Keys = bKnifeStab ? Stab : Slash;
+
+	int32 I = 0;
+	while (I < 3 && T > Keys[I + 1].T)
+	{
+		++I;
+	}
+	const float Seg = (T - Keys[I].T) / FMath::Max(Keys[I + 1].T - Keys[I].T, KINDA_SMALL_NUMBER);
+	const float A = FMath::SmoothStep(0.f, 1.f, Seg);
+	const FVector Pos = FMath::Lerp(Keys[I].Pos, Keys[I + 1].Pos, A);
+	const FRotator Rot(FMath::Lerp(Keys[I].Rot.Pitch, Keys[I + 1].Rot.Pitch, A),
+		FMath::Lerp(Keys[I].Rot.Yaw, Keys[I + 1].Rot.Yaw, A),
+		FMath::Lerp(Keys[I].Rot.Roll, Keys[I + 1].Rot.Roll, A));
+
+	ViewKnife->SetRelativeLocation(KnifeBasePos + Pos);
+	ViewKnife->SetRelativeRotation((FQuat(KnifeBaseRot) * FQuat(Rot)).Rotator());
+
+	if (T >= 1.f)
+	{
+		KnifeSwingTime = -1.f;
+		ViewKnife->SetRelativeLocation(KnifeBasePos);
+		ViewKnife->SetRelativeRotation(KnifeBaseRot);
 	}
 }
 
@@ -1744,6 +1838,7 @@ void ABurgutCharacter::UpdateViewModel(float DeltaSeconds)
 	{
 		ViewKnife->SetVisibility(!bHandsBusy && Shown == EBurgutWeapon::Knife);
 	}
+	UpdateKnifeSwing(DeltaSeconds);
 	if (ViewGrenade)
 	{
 		ViewGrenade->SetVisibility(!bHandsBusy && Shown == EBurgutWeapon::Grenade && Grenades > 0);

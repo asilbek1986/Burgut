@@ -1146,6 +1146,12 @@ void ABurgutGreybox::StartSelfShots()
 	}
 
 	// -BurgutWallTest: qahramon har bir bino eshigi va devoriga yurgiziladi (natija: WALL_TEST).
+	int32 KnifeMode = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("BurgutKnifeTest="), KnifeMode))
+	{
+		StartKnifeTest(KnifeMode);
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutWallTest")))
 	{
 		StartWallTest();
@@ -1686,6 +1692,8 @@ void ABurgutGreybox::UpdateCameras(float DeltaSeconds, ABurgutCharacter* Hero)
 			It->AlertTo(Target);
 		}
 		Hero->ShowStatus(BT(TEXT("Kamera sizni qayd etdi - TREVOGA!")), 3.f);
+		bIntruderReported = true;   // navbatchi monitorda agentni ko'rdi
+		UE_LOG(LogTemp, Display, TEXT("BURGUT_ALERT kamera agentni qayd etdi"));
 	}
 	Hero->SetCameraDetect(CameraDetect);
 }
@@ -1874,13 +1882,29 @@ void ABurgutGreybox::UpdateMissionFlow(float DeltaSeconds, ABurgutCharacter* Her
 	if (bAlarm && !bWasAlarm)
 	{
 		++Mission->Stats.Alarms;
-		if (!bHasCodes && WipeTimer < 0.f)
-		{
-			WipeTimer = 90.f;
-			Hero->ShowStatus(BT(TEXT("Dushman kodlarni o'chirishni boshladi - 90 soniya qoldi!")), 4.f);
-		}
 	}
 	bWasAlarm = bAlarm;
+
+	// Kodlarni o'chirish faqat baza begona agent borligini ANIQ bilganda boshlanadi:
+	// soqchi agentni o'z ko'zi bilan ko'rib, ratsiyada xabar berib ulgursa (10 s) yoki kamera qayd etsa.
+	// Shovqin, jasad yoki yarador sherik - faqat qidiruv va trevoga, kodlar o'chirilmaydi.
+	if (!bIntruderReported)
+	{
+		for (TActorIterator<ABurgutGuard> It(GetWorld()); It; ++It)
+		{
+			if (It->HasReportedIntruder())
+			{
+				bIntruderReported = true;
+				UE_LOG(LogTemp, Display, TEXT("BURGUT_ALERT %s ratsiyada xabar berdi: bazada begona agent"), *It->GetName());
+				break;
+			}
+		}
+	}
+	if (bIntruderReported && !bHasCodes && WipeTimer < 0.f)
+	{
+		WipeTimer = 90.f;
+		Hero->ShowStatus(BT(TEXT("Ratsiya: \"Markaz, bazada begona agent!\" - dushman kodlarni o'chirishni boshladi - 90 soniya qoldi!")), 5.f);
+	}
 
 	// Trevoga paytida radar minorasidagi sirena chalinadi.
 	if (bAlarm)
@@ -1920,6 +1944,7 @@ void ABurgutGreybox::CaptureCheckpoint(FBurgutCheckpoint& OutCheckpoint) const
 	OutCheckpoint.bHasPassword = bHasPassword;
 	OutCheckpoint.bReinforcementsSent = bReinforcementsSent;
 	OutCheckpoint.WipeTimer = WipeTimer;
+	OutCheckpoint.bIntruderReported = bIntruderReported;
 	OutCheckpoint.RadioTimer = RadioTimer;
 	OutCheckpoint.bEvacCalled = bEvacCalled;
 	OutCheckpoint.bRadarDisabled = Radar.IsValid() && Radar->IsDisabled();
@@ -1948,6 +1973,7 @@ void ABurgutGreybox::ApplyCheckpoint(const FBurgutCheckpoint& Checkpoint)
 	bHasPassword = Checkpoint.bHasPassword;
 	bReinforcementsSent = Checkpoint.bReinforcementsSent;
 	WipeTimer = Checkpoint.WipeTimer;
+	bIntruderReported = Checkpoint.bIntruderReported;
 	RadioTimer = Checkpoint.RadioTimer;
 	bEvacCalled = Checkpoint.bEvacCalled;
 	RadarProgress = 0.f;
@@ -2175,6 +2201,86 @@ void ABurgutGreybox::StartAgentTest()
 		});
 		At(6.f, []() { UE_LOG(LogTemp, Display, TEXT("AGENT_TEST yakun")); FPlatformMisc::RequestExit(false); });
 	}), 18.f, false);
+}
+
+// ---------------- Pichoq va kodlarni o'chirish sinovi (-BurgutShot -BurgutKnifeTest=1|2) ----------------
+// 1: kamera xonasi operatorining orqasiga o'tib, sezdirmay sanchish - kodlar o'chirilmasligi kerak.
+// 2: operatorning ro'parasiga chiqib, silash zarbasi - u ko'radi, 10 s dan keyin ratsiyada xabar beradi va kodlar o'chira boshlaydi.
+
+void ABurgutGreybox::KnifeTestLog(const TCHAR* Step)
+{
+	int32 Alerted = 0, Dead = 0;
+	for (TActorIterator<ABurgutGuard> It(GetWorld()); It; ++It)
+	{
+		Alerted += It->GetGuardState() == EBurgutGuardState::Alert ? 1 : 0;
+		Dead += It->GetGuardState() == EBurgutGuardState::Dead ? 1 : 0;
+	}
+	const ABurgutGuard* Op = TestTargetGuard.Get();
+	const ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	UE_LOG(LogTemp, Display, TEXT("KNIFE_TEST %s | operator=%s | trevogada=%d o'lgan=%d | xabar berildi=%d | kod o'chirish=%.1f s | qahramon tirik=%d"),
+		Step, !Op ? TEXT("yo'q") : (Op->GetGuardState() == EBurgutGuardState::Dead ? TEXT("o'ldi") : (Op->GetGuardState() == EBurgutGuardState::Alert ? TEXT("TREVOGADA") : TEXT("tinch"))),
+		Alerted, Dead, bIntruderReported ? 1 : 0, WipeTimer, (Hero && !Hero->IsDead()) ? 1 : 0);
+}
+
+void ABurgutGreybox::StartKnifeTest(int32 Mode)
+{
+	SetActorTickInterval(0.f);
+	auto At = [this](float T, TFunction<void()> Fn)
+	{
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [Fn]() { Fn(); }), T, false);
+	};
+	At(17.f, [this, Mode]()
+	{
+		// Kamera xonasi operatori: (3,3; 46) ga eng yaqin soqchi.
+		const FVector OpPos = ToWorld(FVector(3.3f, 46.f, 0.f));
+		float Best = 1e9f;
+		for (TActorIterator<ABurgutGuard> It(GetWorld()); It; ++It)
+		{
+			const float D = FVector::Dist2D(It->GetActorLocation(), OpPos);
+			if (D < Best) { Best = D; TestTargetGuard = *It; }
+		}
+		ABurgutGuard* Op = TestTargetGuard.Get();
+		ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+		if (!Op || !Hero)
+		{
+			UE_LOG(LogTemp, Display, TEXT("KNIFE_TEST operator topilmadi"));
+			return;
+		}
+		Hero->TestSelectKnife();
+		if (Mode == 1)
+		{
+			Hero->Crouch();   // cho'kib yaqinlashgan agent
+		}
+		const FVector Fwd = Op->GetActorForwardVector().GetSafeNormal2D();
+		const FVector Spot = Op->GetActorLocation() + Fwd * (Mode == 1 ? -110.f : 130.f);
+		TestTeleportHero(FVector(Spot.X, Spot.Y, Op->GetActorLocation().Z), Op->GetActorLocation());
+		UE_LOG(LogTemp, Display, TEXT("KNIFE_TEST operator %s, masofa %.0f sm, rejim %d"), *Op->GetName(), Best, Mode);
+	});
+	At(18.f, [this]() { KnifeTestLog(TEXT("1 zarbadan oldin")); });
+	At(18.5f, [this]()
+	{
+		if (ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+		{
+			Hero->TestKnifeAttack();
+		}
+	});
+	At(18.62f, [Mode]() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("KnifeTest%d_a.png"), Mode), false, false); });
+	At(18.78f, [Mode]() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("KnifeTest%d_b.png"), Mode), false, false); });
+	At(19.5f, [this, Mode]()
+	{
+		if (Mode == 2)
+		{
+			if (ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				Hero->TestKnifeAttack();
+			}
+		}
+	});
+	At(21.f, [this]() { KnifeTestLog(TEXT("2 zarbadan 2,5 s keyin")); });
+	At(26.f, [this]() { KnifeTestLog(TEXT("3 zarbadan 7,5 s keyin")); });
+	At(32.f, [this]() { KnifeTestLog(TEXT("4 zarbadan 13,5 s keyin")); });
+	At(34.f, []() { FGenericPlatformMisc::RequestExit(false); });
 }
 
 // ---------------- Devor va eshiklar sinovi (-BurgutShot -BurgutWallTest -BurgutNoGuards) ----------------

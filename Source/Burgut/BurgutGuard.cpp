@@ -323,8 +323,10 @@ bool ABurgutGuard::CanSee(const AActor* Target, float& OutDistance) const
 		return false;
 	}
 
-	// Juda yaqin bo'lsa, orqasida ham sezadi.
-	if (OutDistance > 200.f)
+	// Ko'rish faqat oldinga (ko'rish burchagi ichida). Orqadagi odamni ko'z bilan ko'rmaydi -
+	// uni qadam tovushi va juda yaqin turganda "sezish" orqali bilishi mumkin (UpdateAwareness).
+	// Odam emas (dron, jasad) bo'lsa, 2 m ichida har tomonda payqaydi.
+	if (Hero || OutDistance > 200.f)
 	{
 		const float CosAngle = FVector::DotProduct(GetActorForwardVector(), ToTarget.GetSafeNormal());
 		if (CosAngle < FMath::Cos(FMath::DegreesToRadians(SightHalfAngle)))
@@ -368,6 +370,14 @@ void ABurgutGuard::UpdateAwareness(float DeltaSeconds)
 				Rate = 10.f;
 			}
 			Suspicion = FMath::Min(1.f, Suspicion + Rate * DeltaSeconds);
+		}
+
+		// Orqada juda yaqin tik turgan odamni sekin sezadi (nafas, kiyim shitirlashi) - taxminan 1 soniyada shubhalanib o'giriladi.
+		// Cho'kib yaqinlashgan agentni sezmaydi: orqadan sezdirmay zararsizlantirish shu.
+		if (!bSeesPlayer && Hero && !Hero->bIsCrouched && FVector::Dist(Hero->GetActorLocation(), GetActorLocation()) < 130.f)
+		{
+			LastKnownLocation = Hero->GetActorLocation();
+			Suspicion = FMath::Min(0.9f, Suspicion + 0.5f * DeltaSeconds);
 		}
 
 		// Qadam tovushi.
@@ -458,6 +468,12 @@ void ABurgutGuard::UpdateAwareness(float DeltaSeconds)
 	if (State != EBurgutGuardState::Alert && Suspicion >= 1.f)
 	{
 		BecomeAlert(true);
+	}
+	// Agentni o'z ko'zi bilan ko'rdi: ratsiyada xabar berishni boshlaydi (ReportDelay dan keyin baza biladi).
+	if (bSeesPlayer && State == EBurgutGuardState::Alert && IntruderSpottedTime < 0.0)
+	{
+		IntruderSpottedTime = GetWorld()->GetTimeSeconds();
+		UE_LOG(LogTemp, Display, TEXT("BURGUT_ALERT %s agentni KO'RDI - %.0f s da ratsiyada xabar beradi"), *GetName(), ReportDelay);
 	}
 	else if (State == EBurgutGuardState::Patrol && Suspicion >= 0.3f)
 	{
@@ -595,6 +611,10 @@ void ABurgutGuard::BecomeAlert(bool bUseRadio)
 	}
 
 	const bool bWasAlert = State == EBurgutGuardState::Alert;
+	if (!bWasAlert)
+	{
+		UE_LOG(LogTemp, Display, TEXT("BURGUT_ALERT %s trevogada (ko'ryapti=%d, ratsiya=%d)"), *GetName(), bSeesPlayer ? 1 : 0, bUseRadio ? 1 : 0);
+	}
 	State = EBurgutGuardState::Alert;
 	BreakPhase = 0;   // dam olayotgan bo'lsa ham darhol chiqadi
 	Suspicion = 1.f;
@@ -1158,6 +1178,12 @@ float ABurgutGuard::TakeDamage(float DamageAmount, FDamageEvent const& DamageEve
 	}
 
 	return Actual;
+}
+
+bool ABurgutGuard::HasReportedIntruder() const
+{
+	return State != EBurgutGuardState::Dead && IntruderSpottedTime >= 0.0
+		&& GetWorld() && GetWorld()->GetTimeSeconds() - IntruderSpottedTime >= ReportDelay;
 }
 
 void ABurgutGuard::SilentTakedown()

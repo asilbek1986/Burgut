@@ -225,6 +225,8 @@ private:
 	void StartRadarTest();
 	void StartAgentTest();
 	void StartWallTest();
+	void StartKnifeTest(int32 Mode);
+	void KnifeTestLog(const TCHAR* Step);
 	/** Kamera xonasidagi monitorlar shitirlashi (SecurityCameras to'plami): kameralar ishlaganda eshitiladi. */
 	UPROPERTY() TObjectPtr<class UAudioComponent> CctvAudio;
 	bool bCctvMissing = false;
@@ -243,6 +245,7 @@ private:
 	int32 FpsFrames = 0;
 	/** Sinov rejimi: qahramon shu yo'nalishda yuradi (nol - yurmaydi). */
 	FVector TestMoveDir = FVector::ZeroVector;
+	TWeakObjectPtr<ABurgutGuard> TestTargetGuard;
 	void TestTeleportHero(const FVector& WorldTarget, const FVector& LookAt);
 	void TestLog(const TCHAR* Step);
 	/** -BurgutRadarTest: E tugmasi bosib turilgandek. */
@@ -385,6 +388,8 @@ private:
 
 	// Missiya oqimi
 	bool bWasAlarm = false;
+	/** Baza begona agent borligini aniq biladi (soqchi ko'rib ratsiyada xabar berdi yoki kamera qayd etdi). Shundan keyingina kodlar o'chiriladi. */
+	bool bIntruderReported = false;
 	float WipeTimer = -1.f;
 	float SirenTimer = 0.f;
 

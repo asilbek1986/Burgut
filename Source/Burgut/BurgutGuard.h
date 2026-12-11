@@ -94,6 +94,11 @@ public:
 	void DragTowards(const FVector& Target);
 
 	EBurgutGuardState GetGuardState() const { return State; }
+
+	/** Agentni o'z ko'zi bilan ko'rib, ratsiyada xabar berib ulgurdimi (ko'rgandan keyin ReportDelay soniya tirik qolsa). */
+	bool HasReportedIntruder() const;
+	/** Ko'rgandan keyin ratsiyada "begona agent!" deb xabar berishga ketadigan vaqt. Shu vaqt ichida o'ldirilsa - xabar bormaydi. */
+	float ReportDelay = 10.f;
 	float GetSuspicion() const { return Suspicion; }
 
 	/** Ko'rish masofasi, sm (25 m). */
@@ -226,6 +231,8 @@ private:
 	float ShootCooldown = 1.f;
 	float LookAroundYaw = 0.f;
 	bool bSeesPlayer = false;
+	/** Agentni birinchi marta aniq ko'rgan vaqt (trevoga holatida). -1 = ko'rmagan. */
+	double IntruderSpottedTime = -1.0;
 	bool bBodyDiscovered = false;
 	bool bLooted = false;
 

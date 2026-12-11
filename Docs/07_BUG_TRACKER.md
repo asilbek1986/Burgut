@@ -9,3 +9,7 @@ BUG-007 MEDIUM: HealthComponent finite inputs and delegate reentrancy; test.
 BUG-008 MEDIUM: Perception profile and delta validation; test.
 BUG-009 HIGH [FIXED 2026-12-11, Claude]: TeamSubsystem endi IBurgutTeamMember a'zolarini saqlaydi: ABurgutEnemyBase, ABurgutAgent va ABurgutGuard; ratsiya faqat o'z jamoasiga.
 BUG-010 LOW: zero-vector location sentinel and negative alert radius; boundary tests.
+BUG-011 HIGH [FIXED 2026-12-11, Claude]: Soqchi 2 m ichida agentni orqasida ham "ko'rardi" va 0,1 s da trevoga ko'tarardi - orqadan pichoq bilan sezdirmay zararsizlantirish imkonsiz edi (kamera xonasi o'yinchi sinovi). Endi ko'rish faqat oldinga; orqada 1,3 m ichida tik turgan agentni ~1 s da sezib o'giriladi, cho'kkanini sezmaydi. Sinov: -BurgutShot -BurgutKnifeTest=1 OK.
+BUG-012 HIGH [FIXED 2026-12-11, Claude]: Kodlar har qanday trevogada (shovqin, jasad, yarador) o'chirila boshlardi. Endi faqat agent ko'rilib, soqchi 10 s tirik qolib ratsiyada xabar bersa yoki kamera qayd etsa. Sinov: -BurgutKnifeTest=2 (ko'rdi, 10 s ichida o'ldirildi -> kodlar joyida) OK.
+BUG-013 MEDIUM [FIXED 2026-12-11, Claude]: Pichoq zarbasida qo'ldagi pichoq qimirlamasdi. Endi silash (0,45 s) va orqadan sanchish (0,65 s) harakati; zarar tig' yetganda beriladi.
+BUG-014 MEDIUM [OPEN]: Kamera xonasi operatori T-pozada turibdi (animatsiya yo'q), stol oldida o'tirmaydi.
