@@ -1,4 +1,5 @@
 #include "BurgutGreybox.h"
+#include "BurgutDrone.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
@@ -1150,6 +1151,24 @@ void ABurgutGreybox::StartSelfShots()
 	if (FParse::Param(FCommandLine::Get(), TEXT("BurgutMapShot")))
 	{
 		FTimerHandle H1, H2, H3;
+		if (FParse::Param(FCommandLine::Get(), TEXT("BurgutMapDrone")))   // dron bilan: uchib, soqchilarni belgilaydi
+		{
+			FTimerHandle D1, D2, D3;
+			GetWorldTimerManager().SetTimer(D1, FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				if (ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { Hero->TestToggleDrone(); }
+			}), 8.f, false);
+			GetWorldTimerManager().SetTimer(D2, FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+				if (ABurgutDrone* Drone = Hero ? Hero->GetDrone() : nullptr) { Drone->SetActorLocation(MapToWorld(FVector(-62.f, -5.f, 28.f)), false, nullptr, ETeleportType::TeleportPhysics); Drone->AddLook(0.f, -30.f); }
+			}), 8.5f, false);
+			GetWorldTimerManager().SetTimer(D3, FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+				if (ABurgutDrone* Drone = Hero ? Hero->GetDrone() : nullptr) { Drone->AddLook(40.f, 0.f); }
+			}), 13.f, false);
+		}
 		GetWorldTimerManager().SetTimer(H1, FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
 			if (ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { Hero->TestToggleMap(); UE_LOG(LogTemp, Display, TEXT("MAP_SHOT xarita ochiq=%d"), Hero->IsMapOpen() ? 1 : 0); }

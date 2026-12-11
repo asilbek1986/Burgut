@@ -54,6 +54,7 @@ void ABurgutHUD::DrawHUD()
 	if (Hero)
 	{
 		DrawTaggedGuards(Hero);
+		UpdateGuardTrails();
 		if (Hero->IsDroneActive())
 		{
 			DrawDroneOverlay(Hero);
@@ -305,6 +306,19 @@ void ABurgutHUD::DrawHUD()
 		if (Hero->IsMapOpen())
 		{
 			DrawTacticalMap(Hero);
+		}
+		else if (!Hero->IsDead() && !Hero->IsDroneActive())
+		{
+			// Sun'iy yo'ldosh baza ustida bo'lsa - eslatma: xaritani ochib soqchilarni ko'rish mumkin.
+			float SatLeft = 0.f;
+			if (GetSatellitePass(SatLeft))
+			{
+				const FString T = FString::Printf(TEXT("%s: %d s"), *BT(TEXT("[M] Sun'iy yo'ldosh ustida")), FMath::CeilToInt(SatLeft));
+				float TW = 0.f, TH = 0.f;
+				GetTextSize(T, TW, TH, nullptr, 1.0f);
+				DrawText(T, FLinearColor(0.f, 0.f, 0.f, 0.8f), Canvas->ClipX - TW - 39.f, 41.f, nullptr, 1.0f);
+				DrawText(T, FLinearColor(0.4f, 1.f, 0.5f), Canvas->ClipX - TW - 40.f, 40.f, nullptr, 1.0f);
+			}
 		}
 	}
 
@@ -702,15 +716,110 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 		PlaceText(BT(*Rect.Label), ToScreen(Rect.CenterM) + FVector2D(0.f, 12.f), FLinearColor(0.85f, 0.88f, 0.9f, 0.9f), 0.85f, true);   // belgining ostida
 	}
 
-	// Dron belgilagan soqchilar (faqat belgi amal qilayotganlar).
+	// Dron: signal doirasi (qahramon atrofida), dronning joyi va termal kamera ko'rayotgan sektor.
+	if (const ABurgutDrone* Drone = Hero->GetDrone())
+	{
+		auto Circle = [&](const FVector2D& CM, float RadiusM, const FLinearColor& C)
+		{
+			const int32 Seg = 48;
+			for (int32 i = 0; i < Seg; i += 2)   // uzuq chiziq
+			{
+				const float A0 = 2.f * PI * i / Seg, A1 = 2.f * PI * (i + 1) / Seg;
+				const FVector2D P0 = ToScreen(CM + FVector2D(FMath::Cos(A0), FMath::Sin(A0)) * RadiusM);
+				const FVector2D P1 = ToScreen(CM + FVector2D(FMath::Cos(A1), FMath::Sin(A1)) * RadiusM);
+				auto Inside = [&](const FVector2D& P) { return P.X > Left && P.X < Left + Size && P.Y > Top && P.Y < Top + Size; };
+				if (Inside(P0) && Inside(P1))   // xarita chegarasidan tashqariga chiqmasin
+				{
+					DrawLine(P0.X, P0.Y, P1.X, P1.Y, C, 1.f);
+				}
+			}
+		};
+		const FVector HeroLM = Base->ToLocalMeters(Hero->GetActorLocation());
+		Circle(FVector2D(HeroLM.X, HeroLM.Y), Drone->MaxRangeM, FLinearColor(0.3f, 0.8f, 1.f, 0.5f));
+
+		const FVector DM = Base->ToLocalMeters(Drone->GetActorLocation());
+		const FVector2D DPx = ToScreen(FVector2D(DM.X, DM.Y));
+		const float Range = Drone->ThermalRange / 100.f;
+		const float Yaw = Drone->GetViewYaw() - Base->GetActorRotation().Yaw;   // mahalliy: 0 = shimol (+X)
+		const float Half = Drone->GetViewFov() * 0.5f;
+		const FLinearColor ConeC(1.f, 0.55f, 0.15f, 0.8f);
+		FVector2D Prev = DPx;
+		for (int32 i = 0; i <= 12; ++i)
+		{
+			const float A = FMath::DegreesToRadians(Yaw - Half + 2.f * Half * i / 12.f);
+			const FVector2D P = ToScreen(FVector2D(DM.X, DM.Y) + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Range);
+			if (i == 0 || i == 12)
+			{
+				DrawLine(DPx.X, DPx.Y, P.X, P.Y, ConeC, 1.5f);
+			}
+			if (i > 0)
+			{
+				DrawLine(Prev.X, Prev.Y, P.X, P.Y, ConeC, 1.5f);
+			}
+			Prev = P;
+		}
+		// Dron belgisi: romb.
+		const FLinearColor DC(0.3f, 0.9f, 1.f);
+		DrawLine(DPx.X, DPx.Y - 7.f, DPx.X + 7.f, DPx.Y, DC, 2.f);
+		DrawLine(DPx.X + 7.f, DPx.Y, DPx.X, DPx.Y + 7.f, DC, 2.f);
+		DrawLine(DPx.X, DPx.Y + 7.f, DPx.X - 7.f, DPx.Y, DC, 2.f);
+		DrawLine(DPx.X - 7.f, DPx.Y, DPx.X, DPx.Y - 7.f, DC, 2.f);
+		PlaceText(FString::Printf(TEXT("%s %d%%"), *BT(TEXT("Dron")), FMath::RoundToInt(Drone->GetBattery01() * 100.f)), DPx, DC, 0.85f, false);
+	}
+
+	// Sun'iy yo'ldosh o'tishi: shu vaqtda barcha tirik soqchilar jonli ko'rinadi.
+	float SatLeft = 0.f;
+	const bool bSatPass = GetSatellitePass(SatLeft);
+	{
+		const FString SatText = bSatPass
+			? FString::Printf(TEXT("%s: %d s"), *BT(TEXT("Sun'iy yo'ldosh ustida - soqchilar ko'rinadi")), FMath::CeilToInt(SatLeft))
+			: FString::Printf(TEXT("%s: %d:%02d"), *BT(TEXT("Sun'iy yo'ldosh keyingi o'tishi")), FMath::FloorToInt(SatLeft) / 60, FMath::FloorToInt(SatLeft) % 60);
+		const FLinearColor SatC = bSatPass ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(0.75f, 0.75f, 0.75f);
+		DrawText(SatText, FLinearColor(0.f, 0.f, 0.f, 0.8f), Left + Size + 17.f, Top + 161.f, nullptr, 1.0f);
+		DrawText(SatText, SatC, Left + Size + 16.f, Top + 160.f, nullptr, 1.0f);
+	}
+
+	// Dron belgilagan soqchilar: harakat izi, qaragan yo'nalishi va holati (rang). Belgi tugashiga 5 s qolganda xiralashadi.
 	for (TActorIterator<ABurgutGuard> GuardIt(World); GuardIt; ++GuardIt)
 	{
-		if (GuardIt->IsTagged())
+		const ABurgutGuard* G = *GuardIt;
+		const bool bBySat = bSatPass && G->GetGuardState() != EBurgutGuardState::Dead;
+		if (!G->IsTagged() && !bBySat)
 		{
-			const FVector GuardM = Base->ToLocalMeters(GuardIt->GetActorLocation());
-			const FVector2D GuardPx = ToScreen(FVector2D(GuardM.X, GuardM.Y));
-			DrawRect(FLinearColor(1.f, 0.2f, 0.15f), GuardPx.X - 4.f, GuardPx.Y - 4.f, 8.f, 8.f);
+			continue;
 		}
+		{
+			const FVector GM = Base->ToLocalMeters(G->GetActorLocation());
+			const FVector2D GP = ToScreen(FVector2D(GM.X, GM.Y));
+			if (GP.X < Left + 4.f || GP.X > Left + Size - 4.f || GP.Y < Top + 4.f || GP.Y > Top + Size - 4.f)
+			{
+				continue;   // xarita chegarasidan tashqarida (masalan, radar posti soqchilari)
+			}
+		}
+		const float Fade = bBySat ? FMath::Clamp(SatLeft / 5.f, 0.25f, 1.f) : FMath::Clamp(G->GetTaggedTime() / 5.f, 0.25f, 1.f);
+		FLinearColor C = FLinearColor(1.f, 0.6f, 0.15f);          // patrul
+		if (G->GetGuardState() == EBurgutGuardState::Suspicious) C = FLinearColor(1.f, 0.95f, 0.2f);
+		if (G->GetGuardState() == EBurgutGuardState::Alert)      C = FLinearColor(1.f, 0.15f, 0.1f);
+		C.A = Fade;
+
+		if (const TArray<FVector2D>* Trail = GuardTrails.Find(G))
+		{
+			for (int32 i = 1; i < Trail->Num(); ++i)
+			{
+				const FVector2D A = ToScreen((*Trail)[i - 1]);
+				const FVector2D B = ToScreen((*Trail)[i]);
+				FLinearColor TC = C;
+				TC.A = Fade * (0.2f + 0.6f * i / Trail->Num());
+				DrawLine(A.X, A.Y, B.X, B.Y, TC, 2.f);
+			}
+		}
+		const FVector GuardM = Base->ToLocalMeters(G->GetActorLocation());
+		const FVector2D GuardPx = ToScreen(FVector2D(GuardM.X, GuardM.Y));
+		const float GYaw = FMath::DegreesToRadians(G->GetActorRotation().Yaw - Base->GetActorRotation().Yaw);
+		const FVector2D Face(FMath::Sin(GYaw), -FMath::Cos(GYaw));   // ekranda: o'ng = sharq, tepa = shimol
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), GuardPx.X - 6.f, GuardPx.Y - 6.f, 12.f, 12.f);
+		DrawRect(C, GuardPx.X - 4.f, GuardPx.Y - 4.f, 8.f, 8.f);
+		DrawLine(GuardPx.X, GuardPx.Y, GuardPx.X + Face.X * 16.f, GuardPx.Y + Face.Y * 16.f, C, 2.f);
 	}
 
 	// O'yinchi: nuqta va qarash yo'nalishi.
@@ -744,7 +853,7 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 	const float ScaleBar = 10.f * PxPerM;
 	DrawLine(Left + 12.f, Top + Size - 14.f, Left + 12.f + ScaleBar, Top + Size - 14.f, FLinearColor::White, 2.f);
 	DrawText(TEXT("10 m"), FLinearColor::White, Left + 16.f + ScaleBar, Top + Size - 24.f, nullptr, 0.9f);
-	DrawText(BT(TEXT("Dushmanlar xaritada ko'rinmaydi - ularni o'zingiz kuzating.  Yopish: M")), FLinearColor(0.7f, 0.7f, 0.7f), Left, Top + Size + 10.f, nullptr, 0.9f);
+	DrawText(BT(TEXT("Soqchilar sun'iy yo'ldosh o'tganda yoki dron (T) belgilaganda ko'rinadi.  Yopish: M")), FLinearColor(0.7f, 0.7f, 0.7f), Left, Top + Size + 10.f, nullptr, 0.9f);
 }
 
 void ABurgutHUD::DrawCenteredLines(const TArray<FString>& Lines, float StartY, float Scale, const FLinearColor& Color)
@@ -959,4 +1068,62 @@ void ABurgutHUD::DrawDroneOverlay(ABurgutCharacter* Hero)
 
 	DrawText(BT(TEXT("WASD - uchish   Probel/Ctrl - balandlik   T - qaytarish")), FLinearColor(0.7f, 0.7f, 0.7f), M + 20.f, H - M - 40.f, nullptr, 1.0f);
 	DrawText(BT(TEXT("Ehtiyot bo'ling: soqchilar g'uvillashni 15 m dan eshitadi va dronni otib tushirishi mumkin")), FLinearColor(0.7f, 0.7f, 0.7f), M + 20.f, H - M - 65.f, nullptr, 0.9f);
+}
+
+void ABurgutHUD::UpdateGuardTrails()
+{
+	UWorld* World = GetWorld();
+	const double Now = World ? World->GetTimeSeconds() : 0.0;
+	if (!World || Now - LastTrailTime < 1.0)
+	{
+		return;
+	}
+	LastTrailTime = Now;
+	TActorIterator<ABurgutGreybox> BaseIt(World);
+	if (!BaseIt)
+	{
+		return;
+	}
+	const ABurgutGreybox* Base = *BaseIt;
+	float SatLeft = 0.f;
+	const bool bSat = GetSatellitePass(SatLeft);
+	auto Visible = [bSat](const ABurgutGuard* G) { return G->IsTagged() || (bSat && G->GetGuardState() != EBurgutGuardState::Dead); };
+	for (auto It = GuardTrails.CreateIterator(); It; ++It)
+	{
+		if (!It->Key.IsValid() || !Visible(It->Key.Get()))
+		{
+			It.RemoveCurrent();   // belgi tugadi - iz o'chadi
+		}
+	}
+	for (TActorIterator<ABurgutGuard> It(World); It; ++It)
+	{
+		if (!Visible(*It))
+		{
+			continue;
+		}
+		const FVector L = Base->ToLocalMeters(It->GetActorLocation());
+		TArray<FVector2D>& Trail = GuardTrails.FindOrAdd(*It);
+		if (Trail.Num() == 0 || FVector2D::Distance(Trail.Last(), FVector2D(L.X, L.Y)) > 0.5f)
+		{
+			Trail.Add(FVector2D(L.X, L.Y));
+			if (Trail.Num() > 12)
+			{
+				Trail.RemoveAt(0);
+			}
+		}
+	}
+}
+
+bool ABurgutHUD::GetSatellitePass(float& OutSecondsLeft) const
+{
+	// Sun'iy yo'ldosh: 35 s baza ustida (soqchilar ko'rinadi), 90 s yo'q. Missiya boshida darhol o'tadi.
+	const float PassSec = 35.f, GapSec = 90.f;
+	const float T = GetWorld() ? FMath::Fmod(GetWorld()->GetTimeSeconds(), PassSec + GapSec) : 0.f;
+	if (T < PassSec)
+	{
+		OutSecondsLeft = PassSec - T;
+		return true;
+	}
+	OutSecondsLeft = PassSec + GapSec - T;
+	return false;
 }

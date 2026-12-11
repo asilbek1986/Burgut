@@ -31,6 +31,13 @@ private:
 	/** Sun'iy yo'ldosh surati: bazani tepadan ortografik kamera bilan bir marta suratga oladi (joy/masshtab o'zgarsa qayta). */
 	class UTexture* GetSatelliteImage(const class ABurgutGreybox* Base, const FVector2D& CenterM, float HalfExtentM);
 
+	/** Dron belgilagan soqchilarning izi (mahalliy metr, har soniyada bir nuqta). */
+	void UpdateGuardTrails();
+	/** Sun'iy yo'ldosh baza ustidami (true) va holat tugashiga necha soniya qoldi. */
+	bool GetSatellitePass(float& OutSecondsLeft) const;
+	TMap<TWeakObjectPtr<class ABurgutGuard>, TArray<FVector2D>> GuardTrails;
+	double LastTrailTime = -100.0;
+
 	UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> SatCapture;
 	UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> SatTarget;
 	FVector2D SatCenterM = FVector2D::ZeroVector;

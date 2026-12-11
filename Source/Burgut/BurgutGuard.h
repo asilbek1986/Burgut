@@ -77,6 +77,8 @@ public:
 	/** Dron termal kamerasi belgiladi: ekranda va xaritada ko'rinadi. */
 	void Tag(float Seconds) { TaggedTime = FMath::Max(TaggedTime, Seconds); }
 	bool IsTagged() const { return TaggedTime > 0.f && State != EBurgutGuardState::Dead; }
+	/** Dron belgisi yana necha soniya amal qiladi. */
+	float GetTaggedTime() const { return TaggedTime; }
 
 	/** Orqadan pichoq bilan ovozsiz zararsizlantirish: hech kimga eshitilmaydi. */
 	void SilentTakedown();

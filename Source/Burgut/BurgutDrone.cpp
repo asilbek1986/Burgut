@@ -247,3 +247,13 @@ void ABurgutDrone::TagVisibleGuards()
 		}
 	}
 }
+
+float ABurgutDrone::GetViewFov() const
+{
+	return Camera ? Camera->FieldOfView : 90.f;
+}
+
+float ABurgutDrone::GetViewYaw() const
+{
+	return Camera ? Camera->GetComponentRotation().Yaw : GetActorRotation().Yaw;
+}

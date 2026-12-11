@@ -86,6 +86,7 @@ public:
 	void TestKnifeAttack() { SelectKnife(); KnifeAttack(); }
 	void TestSelectKnife() { SelectKnife(); }
 	void TestToggleMap() { ToggleMap(); }
+	void TestToggleDrone() { ToggleDrone(); }
 
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void Tick(float DeltaSeconds) override;

@@ -39,6 +39,10 @@ public:
 	float GetBattery01() const { return MaxBattery > 0.f ? Battery / MaxBattery : 0.f; }
 	float GetDistanceToHeroM() const;
 	float GetHeightM() const;
+	/** Termal kamera ko'rish burchagi (gradus) - xaritadagi ko'rish sektori uchun. */
+	float GetViewFov() const;
+	/** Kamera qarab turgan gorizontal yo'nalish (dunyo yaw). */
+	float GetViewYaw() const;
 	bool IsSignalWeak() const { return GetDistanceToHeroM() > MaxRangeM * 0.85f; }
 
 	UPROPERTY(EditAnywhere, Category = "Burgut|Drone")
