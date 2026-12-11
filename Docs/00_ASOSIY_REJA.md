@@ -19,3 +19,4 @@ Navbatdagi vazifalar:
 10. [ ] B-061 Missiyani boshidan oxirigacha sinash
 11. [ ] B-017 Birinchi 3D model: generator
 12. [ ] B-047 Binolar: tom, darvozalar, radar gumbazi
+13. [ ] Binolar ichini jihozlash ("1-missiya binolari" rejasi): kamera xonasi -> kazarma -> bosh bino/server -> generator -> garaj va ombor (eshiklar). 11-dek 15:00 dan keyin boshlanadi.
