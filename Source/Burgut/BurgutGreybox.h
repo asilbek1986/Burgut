@@ -246,6 +246,7 @@ private:
 	/** Sinov rejimi: qahramon shu yo'nalishda yuradi (nol - yurmaydi). */
 	FVector TestMoveDir = FVector::ZeroVector;
 	TWeakObjectPtr<ABurgutGuard> TestTargetGuard;
+	int32 TestKnifeMode = 0;
 	void TestTeleportHero(const FVector& WorldTarget, const FVector& LookAt);
 	void TestLog(const TCHAR* Step);
 	/** -BurgutRadarTest: E tugmasi bosib turilgandek. */

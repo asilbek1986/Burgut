@@ -2224,6 +2224,7 @@ void ABurgutGreybox::KnifeTestLog(const TCHAR* Step)
 
 void ABurgutGreybox::StartKnifeTest(int32 Mode)
 {
+	TestKnifeMode = Mode;
 	SetActorTickInterval(0.f);
 	auto At = [this](float T, TFunction<void()> Fn)
 	{
@@ -2240,6 +2241,13 @@ void ABurgutGreybox::StartKnifeTest(int32 Mode)
 			const float D = FVector::Dist2D(It->GetActorLocation(), OpPos);
 			if (D < Best) { Best = D; TestTargetGuard = *It; }
 		}
+		if (Mode == 3)   // pozani solishtirish: operator emas, boshqa soqchi
+		{
+			for (TActorIterator<ABurgutGuard> It(GetWorld()); It; ++It)
+			{
+				if (*It != TestTargetGuard.Get()) { TestTargetGuard = *It; break; }
+			}
+		}
 		ABurgutGuard* Op = TestTargetGuard.Get();
 		ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 		if (!Op || !Hero)
@@ -2248,12 +2256,14 @@ void ABurgutGreybox::StartKnifeTest(int32 Mode)
 			return;
 		}
 		Hero->TestSelectKnife();
-		if (Mode == 1)
+		if (Mode != 2)
 		{
 			Hero->Crouch();   // cho'kib yaqinlashgan agent
 		}
 		const FVector Fwd = Op->GetActorForwardVector().GetSafeNormal2D();
-		const FVector Spot = Op->GetActorLocation() + Fwd * (Mode == 1 ? -110.f : 130.f);
+		float Dist = Mode == 1 ? -110.f : (Mode >= 3 ? 450.f : 130.f);
+		FParse::Value(FCommandLine::Get(), TEXT("BurgutKnifeDist="), Dist);
+		const FVector Spot = Op->GetActorLocation() + Fwd * Dist;
 		TestTeleportHero(FVector(Spot.X, Spot.Y, Op->GetActorLocation().Z), Op->GetActorLocation());
 		UE_LOG(LogTemp, Display, TEXT("KNIFE_TEST operator %s, masofa %.0f sm, rejim %d"), *Op->GetName(), Best, Mode);
 	});
@@ -2262,7 +2272,7 @@ void ABurgutGreybox::StartKnifeTest(int32 Mode)
 	{
 		if (ABurgutCharacter* Hero = Cast<ABurgutCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
 		{
-			Hero->TestKnifeAttack();
+			if (TestKnifeMode <= 2) Hero->TestKnifeAttack();
 		}
 	});
 	At(18.62f, [Mode]() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("KnifeTest%d_a.png"), Mode), false, false); });

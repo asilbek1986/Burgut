@@ -33,10 +33,20 @@ void ABurgutHUD::DrawHUD()
 		return;
 	}
 
-	// Nishon nuqtasi (yugurganda, xarita ochiq bo'lsa yoki qurol almashtirilayotganda yo'qoladi).
+	// Nishon "+" (yugurganda, xarita ochiq bo'lsa yoki qurol almashtirilayotganda yo'qoladi).
 	if (Hero && !Hero->IsDead() && !Hero->IsSprinting() && !Hero->IsMapOpen() && !Hero->IsSwitchingWeapon() && !Hero->IsUsingBinoculars() && !Hero->IsDroneActive())
 	{
-		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.85f), CX - 2.f, CY - 2.f, 4.f, 4.f);
+		// "+" ko'rinishidagi nishon: o'rtasi ochiq (nishonni yopmaydi), qorda ham ko'rinishi uchun to'q chegara bilan.
+		const float Gap = 4.f, Len = 8.f, T = 2.f;
+		auto Plus = [&](const FLinearColor& C, float Pad)
+		{
+			DrawRect(C, CX - T * 0.5f - Pad, CY - Gap - Len - Pad, T + Pad * 2.f, Len + Pad * 2.f);   // yuqori
+			DrawRect(C, CX - T * 0.5f - Pad, CY + Gap - Pad, T + Pad * 2.f, Len + Pad * 2.f);         // pastki
+			DrawRect(C, CX - Gap - Len - Pad, CY - T * 0.5f - Pad, Len + Pad * 2.f, T + Pad * 2.f);   // chap
+			DrawRect(C, CX + Gap - Pad, CY - T * 0.5f - Pad, Len + Pad * 2.f, T + Pad * 2.f);         // o'ng
+		};
+		Plus(FLinearColor(0.f, 0.f, 0.f, 0.5f), 1.f);
+		Plus(FLinearColor(1.f, 1.f, 1.f, 0.9f), 0.f);
 	}
 
 	if (Hero)
