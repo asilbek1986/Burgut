@@ -150,6 +150,11 @@ void ABurgutGreybox::DressCameraRoom()
 
 	// 1. Navbatchi pulti: kreslo (monitorlarga qaragan), kompyuter, telefon, ratsiya, quloqchinlar, smena jurnali, krujka.
 	InteriorChair(FVector(3.4f, 47.6f, Floor), 0.f);
+	// Navbatchining ish stoli (0,74 m - pult 1 m baland, o'tirgan odam qo'li yetmaydi): monitor, klaviatura, sichqoncha.
+	InteriorBlock(TEXT("Interior_WorkDesk"), FVector(4.05f, 47.6f, Floor), FVector(0.7f, 1.6f, 0.74f), FLinearColor(0.12f, 0.13f, 0.14f), 0.f, true);
+	InteriorProp(TEXT("/Game/SecurityCameras/Meshes/SM_Computer.SM_Computer"), FVector(4.25f, 47.6f, Floor + 0.74f), 180.f, 0.42f);
+	InteriorBlock(TEXT("Interior_Keyboard"), FVector(3.86f, 47.6f, Floor + 0.74f), FVector(0.16f, 0.45f, 0.025f), ColDark, 0.f, false);
+	InteriorBlock(TEXT("Interior_Mouse"), FVector(3.88f, 47.98f, Floor + 0.74f), FVector(0.1f, 0.06f, 0.035f), ColDark, 0.f, false);
 	InteriorProp(TEXT("/Game/SecurityCameras/Meshes/SM_Computer.SM_Computer"), FVector(5.1f, 49.6f, DeskTop), 180.f, 0.45f);
 	InteriorProp(TEXT("/Game/Military_Radio/StaticMesh/SM_Telephone.SM_Telephone"), FVector(4.6f, 51.f, DeskTop), 200.f, 0.12f);
 	InteriorProp(TEXT("/Game/Military_Radio/StaticMesh/SM_Radio.SM_Radio"), FVector(4.95f, 45.f, DeskTop), 180.f, 0.13f);

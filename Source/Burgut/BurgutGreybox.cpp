@@ -693,6 +693,7 @@ void ABurgutGreybox::BeginPlay()
 			// Tinch paytda qurolsiz: miltiq pult stolining chap chetida yotadi (trevogada oladi).
 			const float DeskZ = InteriorFloorZ(4.95f, 46.2f, 2.6f);
 			Op->SetDeskWeapon(ToWorld(FVector(4.95f, 46.2f, DeskZ + 0.04f)), GetActorRotation() + FRotator(0.f, 80.f, 90.f));
+			Op->SetSeated(true);
 		}
 
 		// 9-10. Evakuatsiya yo'lidagi patrullar (faqat tog'-manzarada; nuqtalar dunyo metrlarida,

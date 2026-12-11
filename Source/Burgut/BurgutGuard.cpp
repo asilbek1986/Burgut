@@ -198,6 +198,7 @@ void ABurgutGuard::BeginPlay()
 		UClass* SwatAnimClass = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/Burgut_Assets/Characters/SwatGuy/Retarget/ABP_SwatGuy_Retarget.ABP_SwatGuy_Retarget_C"));
 		if (SwatAnimClass)
 		{
+			OutfitAnimClass = SwatAnimClass;
 			Outfit->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 			Outfit->SetAnimInstanceClass(SwatAnimClass);
 			Outfit->SetVisibility(true);
@@ -273,6 +274,7 @@ void ABurgutGuard::Tick(float DeltaSeconds)
 	UpdateBehavior(DeltaSeconds);
 	UpdateLocomotionAnim(DeltaSeconds);
 	UpdateDeskWeapon();
+	UpdateSeated();
 	UpdateColor();
 
 	// Qadam tovushi: o'yinchi soqchini ko'rmasdan oldin eshitishi mumkin.
@@ -1471,5 +1473,41 @@ void ABurgutGuard::UpdateDeskWeapon()
 	if (DeskRifle->IsVisible() == bArmed)
 	{
 		DeskRifle->SetVisibility(!bArmed);
+	}
+}
+
+void ABurgutGuard::SetSeated(bool bInSeated)
+{
+	bSeatedOperator = bInSeated;
+	if (bInSeated && !SeatedAnim)
+	{
+		SeatedAnim = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Burgut_Assets/Characters/SwatGuy/Animations/A_typing.A_typing"));
+		UE_LOG(LogTemp, Display, TEXT("BURGUT_SEATED %s animatsiya=%s"), *GetName(), *GetNameSafe(SeatedAnim));
+	}
+	UpdateSeated();
+}
+
+void ABurgutGuard::UpdateSeated()
+{
+	// O'tiradi: tinch yoki shubhalangan paytda (kreslo aylanib, tovush tomonga qaraydi). Trevoga yoki o'lim - turadi.
+	const bool bWant = bSeatedOperator && SeatedAnim && Outfit && Outfit->GetSkeletalMeshAsset()
+		&& State != EBurgutGuardState::Alert && State != EBurgutGuardState::Dead;
+	if (bWant == bSeatedNow)
+	{
+		return;
+	}
+	bSeatedNow = bWant;
+	if (bWant)
+	{
+		Outfit->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		Outfit->PlayAnimation(SeatedAnim, true);
+		Outfit->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
+	}
+	else if (OutfitAnimClass)
+	{
+		// Turib, Manny pozasini yana takrorlaydi (yurish, nishonga olish).
+		Outfit->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		Outfit->SetAnimInstanceClass(OutfitAnimClass);
+		Outfit->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	}
 }

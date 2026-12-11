@@ -64,6 +64,8 @@ public:
 
 	/** Navbatchi (kamera operatori): tinch paytda qurolsiz, miltiq stolda yotadi; trevogada miltiqni oladi. */
 	void SetDeskWeapon(const FVector& WorldLocation, const FRotator& WorldRotation);
+	/** Kresloda o'tiradi (Mixamo "Typing" animatsiyasi Swat qiyofasida); trevogada turadi. */
+	void SetSeated(bool bInSeated);
 
 	/** Juft patrul: bAsFollower bo'lsa sherigining ortidan yuradi. Sherigi jim yo'qolsa, ~6 soniyada sezadi va borib tekshiradi. */
 	void SetPartner(ABurgutGuard* Other, bool bAsFollower);
@@ -168,6 +170,14 @@ protected:
 	/** Stolda yotgan miltiq (faqat navbatchida). */
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> DeskRifle;
+
+	UPROPERTY()
+	TSubclassOf<UAnimInstance> OutfitAnimClass;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> SeatedAnim;
+	bool bSeatedOperator = false;
+	bool bSeatedNow = false;
+	void UpdateSeated();
 	void UpdateDeskWeapon();
 
 	/** Qo'l fonari (tunda yoqiladi). */
