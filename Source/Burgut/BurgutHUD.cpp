@@ -445,6 +445,23 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 		{ TEXT("Kamera xonasi"), -6.3f,   8.15f,  28.5f,  58.5f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },
 		{ TEXT("Garaj"),        -35.85f, -22.15f, -58.5f, -28.5f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },
 		{ TEXT("Ombor"),        -36.2f, -22.15f,  29.5f,  57.5f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },
+		{ nullptr,               34.8f,  37.8f, -69.0f, -66.0f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },   // shimoli-g'arbiy minora
+		{ nullptr,               34.8f,  37.8f,  66.0f,  69.0f, FLinearColor(0.085f, 0.095f, 0.11f, 1.f) },   // shimoli-sharqiy minora
+	};
+	// Tom ranglari (Canvas chiziqli rangda: kichik qiymat - to'q). Har bino o'z tomi bilan farqlanadi.
+	auto RoofColor = [](int32 Index)
+	{
+		static const FLinearColor Colors[] = {
+			FLinearColor(0.035f, 0.045f, 0.06f, 0.94f),   // bosh bino - to'q ko'k-kulrang tunuka
+			FLinearColor(0.f, 0.f, 0.f, 0.f),             // server xonasi (bosh bino tomi ostida)
+			FLinearColor(0.06f, 0.035f, 0.025f, 0.94f),   // kazarma - jigarrang tunuka
+			FLinearColor(0.03f, 0.05f, 0.03f, 0.94f),     // generator - yashil-kulrang
+			FLinearColor(0.045f, 0.045f, 0.05f, 0.94f),   // kamera xonasi - kulrang
+			FLinearColor(0.07f, 0.065f, 0.05f, 0.94f),    // garaj - och kulrang-qum
+			FLinearColor(0.05f, 0.06f, 0.07f, 0.94f),     // ombor
+			FLinearColor(0.02f, 0.02f, 0.02f, 0.94f),     // minoralar
+			FLinearColor(0.02f, 0.02f, 0.02f, 0.94f) };
+		return Colors[FMath::Clamp(Index, 0, 8)];
 	};
 
 	// Ko'rinish chegarasi: barcha inshootlar, binolar va o'yinchi sig'adi (+6 m chet). Kvadrat, shimol tepada.
@@ -519,16 +536,56 @@ void ABurgutHUD::DrawTacticalMap(ABurgutCharacter* Hero)
 	}
 
 	// Bino tomlari (to'ldirilgan) va chegara chizig'i.
-	for (const FFoot& F : Foots)
+	// Suratda: tepadan ko'rinish - soya (oy shimoli-g'arbdan), ikki nishabli tom (yorug' va soya tomoni), tizma, qor qoplagan chet.
+	for (int32 FI = 0; FI < UE_ARRAY_COUNT(Foots); ++FI)
 	{
+		const FFoot& F = Foots[FI];
 		const FVector2D TL = ToScreen(FVector2D(F.MaxX, F.MinY));
 		const FVector2D BR = ToScreen(FVector2D(F.MinX, F.MaxY));
+		const float RW = BR.X - TL.X;
+		const float RH = BR.Y - TL.Y;
 		if (!Sat)
 		{
-			DrawRect(F.Fill, TL.X, TL.Y, BR.X - TL.X, BR.Y - TL.Y);
+			DrawRect(F.Fill, TL.X, TL.Y, RW, RH);
+		}
+		else if (FI != 1)
+		{
+			const float Sh = FMath::Max(1.2f * PxPerM, 3.f);
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), TL.X + Sh, TL.Y + Sh, RW, RH);   // soya
+			const FLinearColor Roof = RoofColor(FI);
+			const FLinearColor Lit(Roof.R * 1.9f, Roof.G * 1.9f, Roof.B * 1.9f, Roof.A);
+			const bool bTower = FI >= 7;
+			if (bTower)
+			{
+				DrawRect(Roof, TL.X, TL.Y, RW, RH);
+				DrawLine(TL.X, TL.Y, BR.X, BR.Y, Lit, 1.f);   // to'rt nishabli tom
+				DrawLine(BR.X, TL.Y, TL.X, BR.Y, Lit, 1.f);
+			}
+			else if (RW >= RH)
+			{
+				// Tizma sharq-g'arb bo'ylab: shimoliy nishab yorug'roq.
+				DrawRect(Lit, TL.X, TL.Y, RW, RH * 0.5f);
+				DrawRect(Roof, TL.X, TL.Y + RH * 0.5f, RW, RH * 0.5f);
+				DrawLine(TL.X, TL.Y + RH * 0.5f, BR.X, TL.Y + RH * 0.5f, FLinearColor(0.5f, 0.55f, 0.6f, 1.f), 1.5f);
+				for (float X = TL.X + 6.f; X < BR.X - 2.f; X += 6.f)   // tunuka qovurg'alari
+				{
+					DrawLine(X, TL.Y + 1.f, X, BR.Y - 1.f, FLinearColor(0.f, 0.f, 0.f, 0.25f), 1.f);
+				}
+			}
+			else
+			{
+				// Tizma shimol-janub bo'ylab: g'arbiy nishab yorug'roq.
+				DrawRect(Lit, TL.X, TL.Y, RW * 0.5f, RH);
+				DrawRect(Roof, TL.X + RW * 0.5f, TL.Y, RW * 0.5f, RH);
+				DrawLine(TL.X + RW * 0.5f, TL.Y, TL.X + RW * 0.5f, BR.Y, FLinearColor(0.5f, 0.55f, 0.6f, 1.f), 1.5f);
+				for (float Y = TL.Y + 6.f; Y < BR.Y - 2.f; Y += 6.f)
+				{
+					DrawLine(TL.X + 1.f, Y, BR.X - 1.f, Y, FLinearColor(0.f, 0.f, 0.f, 0.25f), 1.f);
+				}
+			}
 		}
 		// Suratda bino chegarasi ingichka chiziq bilan ajratiladi (server xonasi qizil).
-		const FLinearColor Edge = F.Label ? FLinearColor(0.85f, 0.88f, 0.92f, 0.9f) : FLinearColor(0.9f, 0.25f, 0.2f, 1.f);
+		const FLinearColor Edge = FI != 1 ? FLinearColor(0.75f, 0.8f, 0.85f, 0.9f) : FLinearColor(0.9f, 0.25f, 0.2f, 1.f);
 		DrawLine(TL.X, TL.Y, BR.X, TL.Y, Edge, 1.5f);
 		DrawLine(BR.X, TL.Y, BR.X, BR.Y, Edge, 1.5f);
 		DrawLine(BR.X, BR.Y, TL.X, BR.Y, Edge, 1.5f);
